@@ -10,7 +10,7 @@ const quick = async () => {}, revert = quick, previewImport = quick;
 
 api = async path => {
   if (path !== 'data') throw Error('这是只读网页');
-  const get = async f => (await fetch(`data/${f}.json`)).json(), m = await get('meta'), 表 = {};
+  const get = async f => (await fetch(`data/${f}.json`, { cache: 'no-cache' })).json(), m = await get('meta'), 表 = {};
   await Promise.all(Object.keys(SCHEMA.表).map(async t => { 表[t] = m.文件[t] ? await get(m.文件[t]) : []; }));
   document.querySelector('.brand').innerHTML = m.名称.startsWith('东阳光') ? `<b>东阳光</b><span>${esc(m.名称.slice(3))}</span>` : `<b>${esc(m.名称)}</b>`;
   $('asof').innerHTML = [`数据截至 ${m.数据截至}`, m.提示].filter(Boolean).map(esc).join('<br>'); $('foot').textContent = m.声明;

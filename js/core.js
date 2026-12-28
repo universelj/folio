@@ -16,7 +16,7 @@ async function api(path, data) {
   return j;
 }
 async function load() {
-  if (!SCHEMA.表) SCHEMA = await (await fetch('schema.json')).json();
+  if (!SCHEMA.表) SCHEMA = await (await fetch('schema.json', { cache: 'no-cache' })).json();
   const j = await api('data');
   D = j.表; SET = j.设置; INFO = j;
   D.公告.sort((a, b) => b.公告披露日.localeCompare(a.公告披露日) || b.唯一编号.localeCompare(a.唯一编号));
