@@ -1,0 +1,32 @@
+name: 更新行情和公告
+on:
+  schedule:            # 按世界时写，北京时间要加 8 小时
+    - cron: '41 8 * * 1-5'    # 北京时间 16:41，收盘后取行情
+    - cron: '47 13 * * *'     # 北京时间 21:47，取晚间挂网的公告
+  workflow_dispatch:   # 仓库的 Actions 页面里可以手动点 Run workflow
+  push:
+    branches: [main]
+    paths: ['tools/update.py', '.github/workflows/update.yml']
+permissions:
+  contents: write
+  pages: write
+concurrency: update
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/update.py
+      - name: 有变化才提交，并请网页重新发布
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data
+          git diff --cached --quiet && exit 0
+          git commit -qm '自动更新行情和公告'
+          git pull -q --rebase origin main
+          git push -q
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" --silent || true

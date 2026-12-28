@@ -1,0 +1,128 @@
+# 每天自动更新行情和新公告。只用 Python 自带的功能，不装任何东西。
+# 写三个文件：data/quotes.json 行情，data/new.json 新公告，data/watch.json 质押等公开登记信息和本次运行结果。
+# 只取每天收盘后的数据，不取盘中价格。取不到就保留原来的数据，并把原因写进 watch.json。
+import datetime as dt, html, json, os, re, sys, time, urllib.parse, urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36'
+CST = dt.timezone(dt.timedelta(hours=8)); NOW = dt.datetime.now(CST); PAUSE = 2
+CODES = [('600673', 'sh', '东阳光'), ('000001', 'sh', '上证指数'), ('399001', 'sz', '深证成指'), ('399006', 'sz', '创业板指')]
+START = '2024-01-01'
+
+def path(n): return os.path.join(ROOT, 'data', n)
+def read(n, d):
+    try:
+        with open(path(n), encoding='utf-8') as f: return json.load(f)
+    except (OSError, ValueError): return d
+def write(n, v, rows=False):
+    with open(path(n), 'w', encoding='utf-8') as f:
+        f.write('[\n' + ',\n'.join(json.dumps(x, ensure_ascii=False) for x in v) + '\n]\n' if rows else json.dumps(v, ensure_ascii=False, separators=(',', ':')) + '\n')
+def get(url, data=None, ref=None):
+    h = {'User-Agent': AGENT}
+    if ref: h['Referer'] = ref
+    req = urllib.request.Request(url, urllib.parse.urlencode(data).encode() if data else None, h)
+    with urllib.request.urlopen(req, timeout=25) as r: return json.loads(r.read().decode('utf-8'))
+def why(e):
+    if isinstance(e, urllib.error.HTTPError): return f'网站返回错误 {e.code}'
+    if isinstance(e, (OSError, TimeoutError)): return '连不上网站'
+    return '返回的内容认不出来'
+
+# ---------- 行情 ----------
+# 每行：日期、开盘、最高、最低、收盘、成交量（股）、成交额（元）、涨跌额、涨跌幅（%）
+def from_sse(code, mk, beg):
+    if mk != 'sh': raise ValueError('上交所没有深圳指数')
+    j = get(f'https://yunhq.sse.com.cn:32042/v1/sh1/dayk/{code}?begin=-{days(beg)}&end=-1&select=date,open,high,low,close,volume,amount', ref='https://www.sse.com.cn/')
+    return [[f'{str(k[0])[:4]}-{str(k[0])[4:6]}-{str(k[0])[6:8]}', *map(float, k[1:7])] for k in j['kline']]
+def from_em(code, mk, beg):
+    j = get(f"https://push2his.eastmoney.com/api/qt/stock/kline/get?secid={1 if mk == 'sh' else 0}.{code}&klt=101&fqt=0&beg={beg.replace('-', '')}&end=20500101&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61", ref='https://quote.eastmoney.com/')
+    o = []
+    for l in j['data']['klines']:
+        p = l.split(',')
+        o.append([p[0], float(p[1]), float(p[3]), float(p[4]), float(p[2]), float(p[5]) * 100, float(p[6]), float(p[9]), float(p[8])])
+    return o
+def from_tx(code, mk, beg):
+    j = get(f'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={mk}{code},day,{beg},,640,', ref='https://gu.qq.com/')
+    return [[p[0], float(p[1]), float(p[3]), float(p[4]), float(p[2]), float(p[5]) * 100, None] for p in j['data'][mk + code]['day']]
+SOURCES = [('上海证券交易所', from_sse), ('东方财富', from_em), ('腾讯证券', from_tx)]
+def days(beg): return max(10, (NOW.date() - dt.date.fromisoformat(beg)).days * 5 // 7 + 5)
+
+def check(rows):
+    if not rows: raise ValueError('没有数据')
+    for r in rows:
+        dt.date.fromisoformat(r[0])
+        if not (0 < r[3] <= min(r[1], r[4]) and max(r[1], r[4]) <= r[2]): raise ValueError('价格前后对不上')
+    return rows
+
+def quotes(log):
+    old = read('quotes.json', {}); have = old.get('行情', {}); done = NOW.strftime('%H:%M') >= '15:30'; ok = True
+    out = {}
+    for code, mk, name in CODES:
+        cur = have.get(mk + code, {}); rows = {r[0]: r for r in cur.get('日线', [])}
+        beg = (dt.date.fromisoformat(max(rows)) - dt.timedelta(days=15)).isoformat() if rows else START
+        fails, used = [], ''
+        for sname, fn in SOURCES:
+            if mk == 'sz' and fn is from_sse: continue
+            try: new = check(fn(code, mk, beg)); used = sname
+            except Exception as e: fails.append(f'{sname}：{why(e)}'); print(name, sname, repr(e)[:200]); time.sleep(PAUSE); continue
+            break
+        time.sleep(PAUSE)
+        if not used:
+            ok = False; log.append(f'{name}没有更新（{"；".join(fails)}）'); out[mk + code] = cur; continue
+        for r in new:
+            if r[0] < START or r[0] > NOW.date().isoformat() or (r[0] == NOW.date().isoformat() and not done): continue
+            o = rows.get(r[0]); r = r + [None] * (9 - len(r))
+            if o and r[6] is None and o[4] == r[4]: r[6] = o[6]
+            rows[r[0]] = r
+        l = [rows[k] for k in sorted(rows)]
+        for i, r in enumerate(l): # 有的来源不给涨跌，用前一天收盘价算
+            if r[7] is None and i: r[7] = round(r[4] - l[i - 1][4], 4); r[8] = round((r[4] / l[i - 1][4] - 1) * 100, 2)
+        out[mk + code] = {'名称': name, '来源': used, '日线': l}
+        print(name, used, len(new), '行，最新', l[-1])
+    if any(out.values()): write('quotes.json', {'更新时间': NOW.strftime('%Y-%m-%d %H:%M'), '行情': out})
+    return ok
+
+# ---------- 新公告 ----------
+def norm(t): return re.sub(r'[\s　:：()（）\-—－“”"《》、，,。.]', '', t).removeprefix('东阳光')
+def announcements(log):
+    known = read('announcements.json', []); mine = read('new.json', []); meta = read('meta.json', {}); rules = meta.get('分类规则', [])
+    link = {a['原文链接'] for a in known}; key = {norm(a['标题']) + a['公告披露日'] for a in known}
+    mine = [a for a in mine if a['原文链接'] not in link and norm(a['标题']) + a['公告披露日'] not in key]
+    seen = {a['原文链接'] for a in mine}; live = [m for m in read('matters.json', []) if m['状态'] not in ('已完成', '已终止')]
+    last = max([a['公告披露日'] for a in known + mine] or [START]); frm = (dt.date.fromisoformat(last) - dt.timedelta(days=10)).isoformat(); to = (NOW.date() + dt.timedelta(days=5)).isoformat()
+    page, got = 1, []
+    try:
+        while page <= 10:
+            j = get('https://www.cninfo.com.cn/new/hisAnnouncement/query', {'pageNum': page, 'pageSize': 30, 'column': 'sse', 'tabName': 'fulltext', 'plate': '', 'stock': '600673,gssh0600673', 'searchkey': '', 'secid': '', 'category': '', 'trade': '', 'seDate': f'{frm}~{to}', 'sortName': '', 'sortType': '', 'isHLtitle': 'true'})
+            got += j['announcements'] or []
+            if len(got) >= j['totalAnnouncement'] or not j['announcements']: break
+            page += 1; time.sleep(PAUSE)
+    except Exception as e:
+        print('公告', repr(e)[:200]); log.append(f'公告没有更新（巨潮资讯网：{why(e)}）'); return False
+    n = 0
+    for a in got:
+        u = 'https://static.cninfo.com.cn/' + a['adjunctUrl'].lstrip('/'); t = html.unescape(re.sub(r'<[^>]*>', '', a['announcementTitle'])).strip(); d = dt.datetime.fromtimestamp(a['announcementTime'] / 1000, CST).strftime('%Y-%m-%d')
+        if u in link or u in seen or norm(t) + d in key: continue
+        kind, group = next(((r['类别'], r['事项分组']) for r in rules for w in re.split('[、，, ]', r['关键词']) if w and w in t), ('其他', ''))
+        m = [x['唯一编号'] for x in live if group and x['分组'] == group]
+        mine.append({'唯一编号': f"A-{a['announcementId']}", '标题': t, '公告披露日': d, '公告编号': '', '类别': kind, '所属事项': m if len(m) == 1 else [], '状态': '有效', '状态说明': '', '前序公告': [], '原文链接': u, '来源': '巨潮资讯网', '核验程度': '待核实', '最后核验日': '', '收录状态': '已确认', '自动收录': NOW.strftime('%Y-%m-%d %H:%M')}); n += 1
+    mine.sort(key=lambda a: a['公告披露日'], reverse=True); write('new.json', mine, True); print('公告：查到', len(got), '份，新增', n, '份')
+    return True
+
+# ---------- 股份质押登记信息（巨潮资讯网的公开资料页） ----------
+def pledge(log):
+    try:
+        l = get('https://www.cninfo.com.cn/data20/stockholderCapital/getEquityPledge?scode=600673')['data']['records']
+        cut = (NOW.date() - dt.timedelta(days=90)).isoformat()
+        o = [{'公告日': r['DECLAREDATE'], '股东': r['F001V'], '内容': r['F008V']} for r in l if r['DECLAREDATE'] >= cut]
+        print('质押：近 90 天', len(o), '条'); return o
+    except Exception as e:
+        print('质押', repr(e)[:200]); log.append(f'质押登记信息没有更新（巨潮资讯网：{why(e)}）'); return None
+
+if __name__ == '__main__':
+    log = []; w = read('watch.json', {}); t = NOW.strftime('%Y-%m-%d %H:%M')
+    if quotes(log): w['行情'] = t
+    if announcements(log): w['公告'] = t
+    p = pledge(log)
+    if p is not None: w['质押'] = t; w['质押登记'] = p
+    w['本次运行'] = t; w['没有成功'] = log
+    write('watch.json', w); print('\n'.join(log) or '全部成功')
