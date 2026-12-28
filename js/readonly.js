@@ -18,7 +18,7 @@ api = async path => {
   const [add, watch] = await Promise.all([some('new'), some('watch')]), has = new Set(表.公告.map(a => a.原文链接));
   表.公告.push(...(add || []).filter(a => !has.has(a.原文链接)));
   $('foot').textContent = m.声明; NAME = m.名称; NAV.splice(NAV.findIndex(x => x[0] === '系统'), 1);
-  return { 表, 设置: m.设置, 备份: [], 监测: watch || {}, 数据截至: m.数据截至 };
+  return { 表, 设置: m.设置, 备份: [], 监测: watch || {}, 数据截至: m.数据截至, 快照: m.快照 };
 };
 const openDrawer = view1;
 drawer.addEventListener('click', e => { const o = e.target.closest('[data-open]'); if (o) { e.preventDefault(); return view1(o.dataset.open, o.dataset.id); } if (e.target === drawer || e.target.closest('[data-close]')) drawer.close(); });

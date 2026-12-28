@@ -193,9 +193,10 @@ function upkeep() {
     ? { 公告: t(W.公告), 行情: t(W.行情), 质押: t(W.质押), 其他: '跟电脑版一起更新' }
     : { 公告: an.成功 === false ? `<span class="bad">${t(an.时间)} 没有成功</span>` : t(an.时间), 行情: q1.成功 === false ? `<span class="bad">${t(q1.上次尝试)} 没有成功</span>` : t(q1.时间) };
   const c = k => ck.没成功?.[k] ? `<span class="bad">${esc(ck.没成功[k])}</span>` : t(ck.各项?.[k]);
+  const snap = INFO.快照 ? '跟 Claude 重新发布时一起更新' : '';
   const L = READONLY ? [
-    ['公司公告', '巨潮资讯网', '每天 21:47，工作日 16:41 再看一次', '新公告自动列出，标“自动收录，未核对”；核对后的编号、类别和效力从电脑版更新', when.公告],
-    ['股价和指数', '上海证券交易所、东方财富', '工作日收盘后 16:41', '全自动，两个来源的收盘价互相核对', when.行情],
+    ['公司公告', '巨潮资讯网', snap || '每天 21:47，工作日 16:41 再看一次', '新公告自动列出，标“自动收录，未核对”；核对后的编号、类别和效力从电脑版更新', when.公告],
+    ['股价和指数', '上海证券交易所、东方财富', snap || '工作日收盘后 16:41', '全自动，两个来源的收盘价互相核对', when.行情],
     ['财务数据、参考基数', '定期报告', '新报告披露后', '在电脑版确认后更新', when.其他],
     ['重大事项、存量义务、节点', '公告原文', '有新进展时', '在电脑版确认后更新', when.其他],
     ['历史沿革、股权治理、核心问题', '公告和年报', '有变化时', '人工维护', when.其他]
@@ -212,7 +213,7 @@ function upkeep() {
     ['历史沿革、股权治理、核心问题', '公告和年报', '有变化时', '人工维护，超过核验期会提醒', '']
   ];
   const fail = [...(W.没有成功 || []), an.成功 === false && `公告：${an.说明}`, q1.成功 === false && `行情：${q1.说明}`, ...Object.entries(ck.没成功 || {}).map(([k, v]) => `${k}：${v}`)].filter(Boolean);
-  return `${fail.length ? `<div class="warn">${fail.map(esc).join('<br>')}。已有数据照常使用，下次会自动再试。</div>` : ''}<div class="wide"><table class="cards"><thead><tr><th style="width:17%">数据</th><th style="width:21%">来源</th><th style="width:20%">多久看一次</th><th>自动到哪一步</th><th style="width:13%">上次更新</th></tr></thead><tbody>${L.map(r => `<tr><td><b>${r[0]}</b></td><td class="m">${r[1]}</td><td class="m">${r[2]}</td><td>${r[3]}</td><td class="num m">${r[4]}</td></tr>`).join('')}</tbody></table></div>
+  return `${snap ? `<p class="quiet" style="margin-bottom:16px">这一份是 ${esc(INFO.快照)} 的快照，自己不会更新。每天自动更新的是公开网页和电脑版。</p>` : ''}${fail.length ? `<div class="warn">${fail.map(esc).join('<br>')}。已有数据照常使用，下次会自动再试。</div>` : ''}<div class="wide"><table class="cards"><thead><tr><th style="width:17%">数据</th><th style="width:21%">来源</th><th style="width:20%">多久看一次</th><th>自动到哪一步</th><th style="width:13%">上次更新</th></tr></thead><tbody>${L.map(r => `<tr><td><b>${r[0]}</b></td><td class="m">${r[1]}</td><td class="m">${r[2]}</td><td>${r[3]}</td><td class="num m">${r[4]}</td></tr>`).join('')}</tbody></table></div>
   <div class="btns edit"><button data-act="fetch">更新公告</button><button data-act="fetch-quotes">更新行情</button><button data-act="watch">检查财务、质押和日历</button></div>
   <section><div class="sec"><h2>三种日期</h2></div><dl class="facts"><div><dt>更新时间</dt><dd>程序去网站取数的时间，显示在这一页和左下角。</dd></div><div><dt>披露日</dt><dd>公告上写的日期。公司晚上提交的公告，披露日往往写第二天，所以会比更新时间晚一天。</dd></div><div><dt>核验日</dt><dd>对照公告原文核对这条记录的日期，写在每条记录里。</dd></div></dl></section>`;
 }
