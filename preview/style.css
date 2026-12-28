@@ -50,7 +50,7 @@ input:hover,select:hover,textarea:hover{border-color:var(--tan)}
 input::placeholder{color:#8a8a8a}
 main{max-width:1240px;padding:26px 40px 64px}
 #foot{max-width:1240px;padding:0 40px 28px;font-size:12px;color:var(--soft)}#foot:empty{display:none}
-section+section,.two+section,.cap+section,.wide+section,.btns+section{margin-top:38px}
+*+section{margin-top:38px}
 .sec{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:10px}
 h2{font-size:16px;line-height:1.5}
 .src,.sec a,.sec .link{color:var(--tan-deep);font-size:13px}
