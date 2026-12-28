@@ -58,6 +58,7 @@ function draw() {
   $('add').hidden = !add; if (add) $('add').textContent = '新增' + (LABEL[add] || add);
   side(on); tip.hidden = true;
   if (view === 'quote') drawChart();
+  const tab = main.querySelector('.tabs [aria-current]'); if (tab) tab.parentElement.scrollLeft = tab.offsetLeft + tab.offsetWidth - tab.parentElement.clientWidth + 60; // 标签多时，让当前这个露出来
 }
 const menu = on => { $('side').classList.toggle('on', on); $('more').setAttribute('aria-expanded', on); };
 function show(typing) {

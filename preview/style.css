@@ -349,7 +349,7 @@ dialog::backdrop{background:rgba(49,49,49,.25)}
  .cards td{padding:0;border:0;width:auto!important}
  .cards tr.month{padding:16px 0 6px}.cards tr.month td{padding:0}
  .cards td.m{display:inline;font-size:13px;color:var(--soft)}.cards td.m:not(:empty){margin-right:12px}.cards td.m .sub{display:inline;margin-left:8px}
- .cards td.m .state{color:inherit}
+ .cards td.m .state{color:inherit}.cards a.open{font-weight:700}.cards td.m br{display:none}.cards td.m a+br+a{margin-left:10px}
  .qh .p{font-size:38px}.qst{grid-template-columns:1fr 1fr 1fr}.qst div{padding:7px 0 7px 10px}.qst div:nth-child(3n+1){padding-left:0;border-left:0}.qst div:nth-child(5){border-left:1px solid var(--hair);padding-left:10px}
  .seg button{padding:0 10px}
  .eras{top:0;position:static}.era h3,.past li{scroll-margin-top:20px}
