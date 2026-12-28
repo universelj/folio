@@ -58,7 +58,7 @@ def quotes(log):
     out = {}
     for code, mk, name in CODES:
         cur = have.get(mk + code, {}); rows = {r[0]: r for r in cur.get('日线', [])}
-        beg = (dt.date.fromisoformat(max(rows)) - dt.timedelta(days=15)).isoformat() if rows else START
+        beg = (dt.date.fromisoformat(max(rows)) - dt.timedelta(days=15)).isoformat() if rows and '--全部' not in sys.argv else START
         fails, used = [], ''
         for sname, fn in SOURCES:
             if mk == 'sz' and fn is from_sse: continue
@@ -68,6 +68,16 @@ def quotes(log):
         time.sleep(PAUSE)
         if not used:
             ok = False; log.append(f'{name}没有更新（{"；".join(fails)}）'); out[mk + code] = cur; continue
+        # 上交所不给涨跌额。除权除息日不能直接减前一天收盘价，所以再问一次东方财富，两边收盘价一致才用它的涨跌
+        if used == '上海证券交易所':
+            try:
+                em = {r[0]: r for r in check(from_em(code, mk, beg))}; same = 0
+                for i, r in enumerate(new):
+                    e = em.get(r[0])
+                    if e and abs(e[4] - r[4]) < 0.011: new[i] = r + e[7:9]; same += 1
+                print(name, '和东方财富核对', same, '天收盘价一致，', len([r for r in new if r[0] in em]) - same, '天不一致')
+            except Exception as e: print(name, '没有做第二来源核对', repr(e)[:120])
+            time.sleep(PAUSE)
         for r in new:
             if r[0] < START or r[0] > NOW.date().isoformat() or (r[0] == NOW.date().isoformat() and not done): continue
             o = rows.get(r[0]); r = r + [None] * (9 - len(r))
@@ -111,7 +121,11 @@ def announcements(log):
 # ---------- 股份质押登记信息（巨潮资讯网的公开资料页） ----------
 def pledge(log):
     try:
-        l = get('https://www.cninfo.com.cn/data20/stockholderCapital/getEquityPledge?scode=600673')['data']['records']
+        l = None
+        for i in range(3): # 有时会返回空的，等一下再试
+            l = get('https://www.cninfo.com.cn/data20/stockholderCapital/getEquityPledge?scode=600673', ref='https://www.cninfo.com.cn/new/disclosure/stock?stockCode=600673&orgId=gssh0600673')['data']['records']
+            if l: break
+            time.sleep(5)
         cut = (NOW.date() - dt.timedelta(days=90)).isoformat()
         o = [{'公告日': r['DECLAREDATE'], '股东': r['F001V'], '内容': r['F008V']} for r in l if r['DECLAREDATE'] >= cut]
         print('质押：近 90 天', len(o), '条'); return o

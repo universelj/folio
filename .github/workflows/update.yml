@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: python3 tools/update.py
+      - run: python3 tools/update.py ${{ github.event_name == 'push' && '--全部' || '' }}
       - name: 有变化才提交，并请网页重新发布
         env:
           GH_TOKEN: ${{ github.token }}
