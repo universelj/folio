@@ -22,20 +22,20 @@ main:focus{outline:none}
 .up{color:var(--up)}.down{color:var(--down)}.flat{color:var(--soft)}
 
 /* ---------- 左侧 ---------- */
-.side{border-right:1px solid var(--line);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:none}
-.corp{display:block;padding:20px 22px 0}
+.side{background:#fafafa;border-right:1px solid var(--line);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:none}
+.corp{display:block;padding:17px 22px 0}
 .corp b{display:block;font-size:20px;line-height:1.3;letter-spacing:.04em}
 .corp span{font-size:13px;color:var(--soft)}
-.px{display:flex;align-items:baseline;gap:8px;margin:10px 0 0;padding:0 22px;font-family:var(--fig);font-weight:600;font-size:15px}
+.px{display:flex;align-items:baseline;gap:8px;margin:7px 0 0;padding:0 22px;font-family:var(--fig);font-weight:600;font-size:15px}
 .px b{font-size:20px}
-nav h2{font-size:12px;font-weight:400;color:var(--soft);padding:0 22px;margin:18px 0 4px}
-#nav{padding:4px 0 12px}
-#nav a{display:flex;justify-content:space-between;align-items:center;height:31px;padding:0 22px;color:var(--mid);position:relative}
-#nav a:hover{color:var(--ink);background:var(--tint)}
+nav h2{font-size:12px;font-weight:400;color:var(--soft);padding:0 22px;margin:13px 0 3px}
+#nav{padding:8px 0 10px}
+#nav a{display:flex;justify-content:space-between;align-items:center;height:29px;padding:0 22px;color:var(--mid);position:relative}
+#nav a:hover{color:var(--ink);background:#f1eeea}
 #nav a[aria-current]{color:var(--ink);font-weight:700}
 #nav a[aria-current]::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;background:var(--tan)}
 #nav .n{font-family:var(--fig);font-weight:600;color:var(--red)}
-.asof{margin-top:auto;padding:14px 22px 18px;border-top:1px solid var(--hair);font-size:12px;line-height:1.75;color:var(--soft)}
+.asof{margin-top:auto;padding:10px 22px 12px;border-top:1px solid var(--line);font-size:12px;line-height:1.75;color:var(--soft)}
 .asof div{display:flex;justify-content:space-between;gap:8px}.asof dd{font-variant-numeric:tabular-nums}
 .asof a:hover{color:var(--ink)}
 
@@ -50,7 +50,7 @@ input:hover,select:hover,textarea:hover{border-color:var(--tan)}
 input::placeholder{color:#8a8a8a}
 main{max-width:1240px;padding:26px 40px 64px}
 #foot{max-width:1240px;padding:0 40px 28px;font-size:12px;color:var(--soft)}#foot:empty{display:none}
-section+section{margin-top:38px}
+section+section,.two+section,.cap+section,.wide+section,.btns+section{margin-top:38px}
 .sec{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:10px}
 h2{font-size:16px;line-height:1.5}
 .src,.sec a,.sec .link{color:var(--tan-deep);font-size:13px}

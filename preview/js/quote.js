@@ -22,9 +22,10 @@ function spark(l, id) {
   const pt = p.map((v, i) => `${(i * w / (p.length - 1)).toFixed(1)},${(4 + (hi - v) / k * 38).toFixed(1)}`).join(' ');
   return `<svg viewBox="0 0 ${w} ${h}" class="${t}" aria-hidden="true"><defs><linearGradient id="g-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".34"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><polygon points="0,56 ${pt} ${w},56" fill="url(#g-${id})"/><polyline points="${pt}" stroke="currentColor" stroke-width="1.5"/><path d="M0 60.500H${w}" stroke="#e0e0e0" stroke-dasharray="4 3"/></svg>`;
 }
+const quoteList = () => Object.entries(QT.行情).sort(([a], [b]) => (b === 'sh600673') - (a === 'sh600673')); // 东阳光排第一
 const srcNames = () => uniq(Object.values(QT.行情).map(x => x.来源)).join('、');
 function board() {
-  const l = Object.entries(QT.行情).filter(([, x]) => x.日线?.length); if (!l.length) return '';
+  const l = quoteList().filter(([, x]) => x.日线?.length); if (!l.length) return '';
   const day = l[0][1].日线.at(-1)[DT], same = l.every(([, x]) => x.日线.at(-1)[DT] === day);
   return `<section><div class="board">${l.map(([k, x]) => { const r = x.日线.at(-1); return `<a href="#quote?code=${k}"><span class="nm">${esc(x.名称)}${same ? '' : `<span class="quiet num"> ${r[DT].slice(5)}</span>`}</span><span class="fig-n ${tone(r[CH])}"><b>${px(r[C])}</b><i>${move(r).replace('（', ' (').replace('）', ')')}</i></span>${spark(x.日线, k)}</a>`; }).join('')}</div>
   <p class="cap"><span>${day} ${week(day)}收盘</span><span>来源：${esc(srcNames())}</span><span>小图为近 30 个交易日收盘价</span><button class="link" data-act="fetch-quotes">更新行情</button></p></section>`;
@@ -38,7 +39,7 @@ function quotePage() {
   const rows = [...l].reverse().slice(QS.page * 20, QS.page * 20 + 20), me = QS.code === 'sh600673';
   const seg = (k, list) => `<div class="seg" role="group">${list.map(v => `<button data-q="${k}" data-v="${v}" aria-pressed="${QS[k] === v}">${v}</button>`).join('')}</div>`;
   const cell = (k, v, t = '') => `<div ${t}><dt>${k}</dt><dd>${v}</dd></div>`;
-  return `<div class="tabs">${Object.entries(QT.行情).map(([k, v]) => `<a href="#quote?code=${k}"${k === QS.code ? ' aria-current="page"' : ''}>${esc(v.名称)}</a>`).join('')}</div>
+  return `<div class="tabs">${quoteList().map(([k, v]) => `<a href="#quote?code=${k}"${k === QS.code ? ' aria-current="page"' : ''}>${esc(v.名称)}</a>`).join('')}</div>
   <div class="qh fig-n ${tone(r[CH])}"><span class="p">${px(r[C])}</span><span class="c">${move(r)}</span></div>
   <p class="cap" style="margin-top:4px"><span>${r[DT]} ${week(r[DT])}收盘</span><span>来源：${esc(x.来源)}</span><span>取数时间 ${esc(QT.更新时间)}</span><button class="link" data-act="fetch-quotes">更新行情</button></p>
   <dl class="qst">${cell('今开', px(r[O]))}${cell('最高', px(r[H]))}${cell('最低', px(r[L]))}${cell('昨收', r[CH] == null ? '—' : px(r[C] - r[CH]))}${cell('成交量', bigNum(r[V]) + '股')}${cell('成交额', bigNum(r[A]))}${cell('近一年最高', px(hi[H]), tipAttr(hi[DT], '近一年盘中最高价'))}${cell('近一年最低', px(lo[L]), tipAttr(lo[DT], '近一年盘中最低价'))}</dl>
@@ -59,7 +60,7 @@ function drawChart() {
   const vals = QS.mode === 'K 线' ? l.flatMap(r => [r[H], r[L]]) : [...a, ...b.filter(v => v != null)];
   let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo || 1) * .06; lo -= pad; hi += pad;
   const y = v => T + (hi - v) / (hi - lo) * HP;
-  const raw = (hi - lo) / 4, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(k => k * mag).find(k => k >= raw), ticks = [];
+  const raw = (hi - lo) / 6, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(k => k * mag).find(k => k >= raw), ticks = [];
   for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) ticks.push(v);
   const lab = v => cmp ? `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(step < 1 ? 1 : 0)}%` : v.toFixed(step < .1 ? 2 : step < 1 ? 1 : 0);
   let g = ticks.map(v => `<path d="M0 ${y(v).toFixed(1)}H${w}" stroke="${cmp && Math.abs(v) < 1e-9 ? '#bdbdbd' : '#eee'}"/><text x="${w + 8}" y="${(y(v) + 4).toFixed(1)}">${lab(v)}</text>`).join('');
@@ -73,7 +74,7 @@ function drawChart() {
   else body = (cmp ? `<polyline points="${path(b)}" stroke="#b09673" stroke-width="2"/>` : `<polygon points="${x(0).toFixed(1)},${T + HP} ${path(a)} ${x(n - 1).toFixed(1)},${T + HP}" fill="#b09673" fill-opacity=".13"/>`) + `<polyline points="${path(a)}" stroke="${cmp ? '#101010' : '#77603f'}" stroke-width="2"/>`;
   if (cmp) { let ya = y(a.at(-1)), yb = y(b.at(-1) ?? 0); if (Math.abs(ya - yb) < 16) ya < yb ? ya = yb - 16 : ya = yb + 16; body += `<text x="${w - 6}" y="${(ya - 7).toFixed(1)}" text-anchor="end" style="fill:#101010;font-weight:700">东阳光 ${lab2(a.at(-1))}</text><text x="${w - 6}" y="${(yb + (ya < yb ? 17 : -7)).toFixed(1)}" text-anchor="end" style="fill:#77603f;font-weight:700">上证指数 ${lab2(b.at(-1))}</text>`; }
   const mv = Math.max(...l.map(r => r[V] || 0)) || 1, vt = T + HP + gap;
-  const vol = l.map((r, i) => { const h = (r[V] || 0) / mv * HV; return `<rect x="${(x(i) - bw / 2).toFixed(1)}" y="${(vt + HV - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(h, .5).toFixed(1)}" fill="#cfc6b9"/>`; }).join('') + `<path d="M0 ${vt + HV}H${w}" stroke="#d0d0d0"/><text x="${w + 8}" y="${vt + 9}">${bigNum(mv)}</text><text x="0" y="${vt - 4}">成交量</text>`;
+  const vol = l.map((r, i) => { const h = (r[V] || 0) / mv * HV; return `<rect x="${(x(i) - bw / 2).toFixed(1)}" y="${(vt + HV - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(h, .5).toFixed(1)}" fill="#cfc6b9"/>`; }).join('') + `<path d="M0 ${vt + HV}H${w}" stroke="#d0d0d0"/><text x="${w + 8}" y="${vt + 9}">成交量</text><text x="${w + 8}" y="${vt + 25}">${bigNum(mv)}</text>`;
   // 公司披露的进展标在底部，只标日期，不解释涨跌
   const ev = {}; if (QS.code === 'sh600673' && !cmp) for (const t of D.时间线) { const i = l.findIndex(r => r[DT] >= t.日期); if (i >= 0 && t.日期 >= l[0][DT]) (ev[i] ||= []).push(t); }
   const dots = Object.entries(ev).map(([i, t]) => `<a href="#${t[0].所属事项}" aria-label="${esc(t[0].日期 + ' ' + t[0].内容)}" ${tipAttr(t[0].日期, t.map(k => k.内容).join('；').slice(0, 120))}><circle cx="${x(+i).toFixed(1)}" cy="${T + HP}" r="${small ? 3.500 : 4.500}" fill="#313131" stroke="#fff" stroke-width="1.5"/></a>`).join('');
