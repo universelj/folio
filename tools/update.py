@@ -85,9 +85,19 @@ def quotes(log):
             rows[r[0]] = r
         l = [rows[k] for k in sorted(rows)]
         for i, r in enumerate(l): # 有的来源不给涨跌，用前一天收盘价算
-            if r[7] is None and i: r[7] = round(r[4] - l[i - 1][4], 4); r[8] = round((r[4] / l[i - 1][4] - 1) * 100, 2)
+            if r[7] is None and i and r[0] not in cur.get('除权', {}): r[7] = round(r[4] - l[i - 1][4], 4); r[8] = round((r[4] / l[i - 1][4] - 1) * 100, 2)
         out[mk + code] = {'名称': name, '来源': used, '日线': l}
         print(name, used, len(new), '行，最新', l[-1])
+    # 除权除息日的涨跌要按除权参考价算，来源里给的是直接相减的数，所以这一天不显示涨跌
+    ex = have.get('sh600673', {}).get('除权', {})
+    try:
+        for r in get('https://www.cninfo.com.cn/data20/companyOverview/getCompanyHisDividend?scode=600673', ref='https://www.cninfo.com.cn/')['data']['records'] or []:
+            if r.get('F020D') and r['F020D'] >= START: ex[r['F020D']] = r['F007V']
+    except Exception as e: print('分红', repr(e)[:120])
+    if out.get('sh600673'):
+        out['sh600673']['除权'] = ex
+        for r in out['sh600673']['日线']:
+            if r[0] in ex: r[7] = r[8] = None
     if any(out.values()): write('quotes.json', {'更新时间': NOW.strftime('%Y-%m-%d %H:%M'), '行情': out})
     return ok
 
