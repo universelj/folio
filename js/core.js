@@ -18,7 +18,7 @@ async function api(path, data) {
 async function load() {
   if (!SCHEMA.表) SCHEMA = await (await fetch('schema.json', { cache: 'no-cache' })).json();
   const j = await api('data');
-  D = j.表; SET = j.设置; INFO = j;
+  D = j.表; SET = j.设置; INFO = j; await loadQuotes();
   D.公告.sort((a, b) => b.公告披露日.localeCompare(a.公告披露日) || b.唯一编号.localeCompare(a.唯一编号));
   D.日历节点.sort((a, b) => dated(a.节点日期).localeCompare(dated(b.节点日期)));
   D.时间线.sort((a, b) => a.日期.localeCompare(b.日期));
@@ -74,6 +74,8 @@ function stale() {
     ...D.日历节点.filter(c => ['未开始', '进行中'].includes(c.状态) && (old(c) || isDate(c.节点日期) && daysTo(c.节点日期) < 0)).map(r => ['日历节点', r])
   ];
 }
+// 预约的年报披露日到了，而基数还是更早的年度，先提醒去看年报
+const baseDue = () => D.日历节点.some(c => c.日期性质 === '公司预约' && /(\d{4}) ?年年度报告/.test(c.标题) && isDate(c.节点日期) && daysTo(c.节点日期) <= 0 && D.参考基数.some(b => b.报告期.slice(0, 4) < c.标题.match(/(\d{4}) ?年年度报告/)[1]));
 // 新年报出来以后，参考金额的基数就不能再用
 const baseExpired = () => isDate(SET.基数过期日) && daysTo(SET.基数过期日) < 0 || !!SET.基数过期标题 && D.公告.some(a => a.收录状态 !== '已忽略' && a.标题.replace(/\s/g, '').includes(SET.基数过期标题) && !/摘要|更正|预约/.test(a.标题));
 
