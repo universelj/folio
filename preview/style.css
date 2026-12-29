@@ -242,7 +242,8 @@ dt{color:var(--soft)}
 .steps li.stop::after{background:var(--red);border-radius:0}
 
 /* 公司概况、指引、规则 */
-.about{display:grid;grid-template-columns:1fr 1fr;gap:0 44px;border:1px solid var(--line);border-radius:var(--r);padding:4px 20px}
+.about{display:grid;grid-template-columns:1fr 1fr;gap:0 44px;border:1px solid var(--line);border-radius:var(--r);padding:4px 20px 0;overflow:hidden}
+.about>div{margin-bottom:-1px}
 .about>div{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:14px;padding:10px 0;border-bottom:1px solid var(--hair)}
 .fig{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .fig>div{border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
@@ -398,7 +399,7 @@ dialog::backdrop{background:rgba(49,49,49,.25)}
  .filters .more{display:none}.filters.on{flex-wrap:wrap}.filters.on .more{display:grid;grid-template-columns:1fr 1fr;gap:8px;order:3;flex:1 0 100%}.filters.on .more select{width:100%;max-width:none}.filters:has(.fold) .cnt{display:none}
  .fig{gap:10px}.fig>div{padding:13px 14px}.fig b{font-size:20px}
  .facts{padding:0 16px}.facts>div{grid-template-columns:minmax(0,1fr);gap:1px}.found{grid-template-columns:minmax(0,1fr);gap:1px}
- .about{padding:2px 16px}.about>div{grid-template-columns:84px minmax(0,1fr) auto;gap:10px}
+ .about{padding:2px 16px 0}.about>div{grid-template-columns:84px minmax(0,1fr) auto;gap:10px}
  .steps li>div{grid-template-columns:minmax(0,1fr);gap:1px}
  .crumb select{max-width:62%}
  .wide>table:not(.cards){min-width:640px}
