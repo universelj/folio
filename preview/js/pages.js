@@ -85,7 +85,7 @@ function historyPage() {
 const dutyDue = n => D.存量义务.filter(o => o.状态 === '履行中' && isDate(o.到期日) && daysTo(o.到期日) >= 0 && daysTo(o.到期日) <= n);
 const dutyBoard = (l, act) => {
   const on = l.filter(act), c = (key, name, list, icon = 'cal') => list.length ? [col({ key, icon, name, list: list.map(dutyCard) })] : [];
-  return cols([...c('d0', '已过期未结清', span(on, '到期日', -9999, -1), 'past'), ...c('d1', '30 天内到期', span(on, '到期日', 0, 30)), ...c('d2', '31 至 90 天', span(on, '到期日', 31, 90)), ...c('d3', '90 天以后', span(on, '到期日', 91, 99999)), ...c('d4', '没有固定日期', on.filter(o => !isDate(o.到期日)), 'duty'), ...c('d5', '已结束', l.filter(o => !act(o)), 'todo')]) + (l.length ? '' : '<p class="quiet">没有符合条件的义务。</p>');
+  return cols([...c('d1', '30 天内到期', span(on, '到期日', 0, 30)), ...c('d2', '31 至 90 天', span(on, '到期日', 31, 90)), ...c('d3', '90 天以后', span(on, '到期日', 91, 99999)), ...c('d4', '没有固定日期', on.filter(o => !isDate(o.到期日)), 'duty'), ...c('d0', '已过期未结清', span(on, '到期日', -9999, -1), 'past'), ...c('d5', '已结束', l.filter(o => !act(o)), 'todo')]) + (l.length ? '' : '<p class="quiet">没有符合条件的义务。</p>');
 };
 function duties() {
   const f = F('duty'), soon = +SET.提醒提前天数 || 14, act = o => ['履行中', '待核实'].includes(o.状态);

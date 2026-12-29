@@ -32,9 +32,9 @@ const fetchState = () => { try { return JSON.parse(SET.拉取状态); } catch { 
 const lastBackup = () => INFO.备份[0];
 const isOn = c => ['未开始', '进行中'].includes(c.状态);
 const nodeCard = c => card({ t: '日历节点', id: c.唯一编号, icon: KIND_IC[c.分类], kind: c.分类 || '其他', pill: pill(isOn(c) ? c.日期性质 : c.状态, isOn(c) && c.日期性质 === '法定截止' ? 'go' : ''), name: c.标题, big: isOn(c) && isDate(c.节点日期) && inDays(c.节点日期), date: day(c.节点日期), foot: isDate(c.节点日期) ? week(c.节点日期) : '', off: !isOn(c) });
-const dutyCard = o => card({ t: '存量义务', id: o.唯一编号, icon: KIND_IC[o.标签], kind: o.标签, pill: o.状态 === '履行中' ? '' : pill(o.状态), name: o.标题, big: ['履行中', '待核实'].includes(o.状态) && isDate(o.到期日) && inDays(o.到期日), date: day(o.到期日), foot: esc(o.责任主体.length > 9 ? o.责任主体.slice(0, 8) + '…' : o.责任主体), off: !['履行中', '待核实'].includes(o.状态) });
+const dutyCard = o => card({ t: '存量义务', id: o.唯一编号, icon: KIND_IC[o.标签], kind: o.标签, pill: o.状态 === '履行中' ? '' : pill(o.状态), name: o.标题.replace(/^单笔担保到期：/, ''), big: ['履行中', '待核实'].includes(o.状态) && isDate(o.到期日) && inDays(o.到期日), date: day(o.到期日), foot: `<em>${esc(o.责任主体)}</em>`, off: !['履行中', '待核实'].includes(o.状态) });
 const matterNext = m => { const l = D.日历节点.filter(c => c.分类 === m.分组 && isOn(c) && live(m)); return l.find(c => isDate(c.节点日期) && daysTo(c.节点日期) >= 0) || l.find(c => !isDate(c.节点日期)); };
-const matterCard = m => card({ id: m.唯一编号, icon: KIND_IC[m.分组], kind: m.分组, pill: pill(m.状态, stateTone(m.状态)), name: m.简称, text: m.最新进展, date: day(m.最新进展披露日), foot: '最近披露', off: !live(m) });
+const matterCard = m => { const c = matterNext(m); return card({ id: m.唯一编号, icon: KIND_IC[m.分组], kind: m.分组, pill: pill(m.状态, stateTone(m.状态)), name: m.简称, text: live(m) ? m.最新进展 : m.关键数字 || m.最新进展, date: day(m.最新进展披露日) + '披露', foot: c && isDate(c.节点日期) ? `<em>下一步 ${md(c.节点日期)}</em>` : '', off: !live(m) }); };
 const annCard = a => card({ t: '公告', id: a.唯一编号, icon: KIND_IC[a.类别] || 'doc', kind: a.类别, pill: a.收录状态 === '待确认' ? pill('待确认', 'stop') : a.自动收录 ? pill('未核对') : '', name: short(a.标题), date: day(a.公告披露日), foot: esc(a.公告编号) });
 const asDate = s => isDate(s) ? s : '9999';
 
