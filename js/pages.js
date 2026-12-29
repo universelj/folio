@@ -6,7 +6,7 @@ const F = p => filter[p] ||= { page: 0 };
 const PAGE = 20;
 const tabs = (list, on) => `<div class="tabs">${list.map(([h, t]) => `<a href="#${h}"${h === on ? ' aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</div>`;
 // 筛选条：电脑上排成一行，手机上收进“筛选”按钮
-const bar = (p, kw, more, n) => `<div class="filters${F(p).fold ? ' on' : ''}">${kw}<button class="fold" data-fold="${p}" aria-expanded="${!!F(p).fold}">筛选</button><div class="more">${more}${Object.entries(F(p)).some(([k, v]) => v && !['page', 'fold'].includes(k)) ? `<button data-clear="${p}">清除筛选</button>` : ''}</div>${n == null ? '' : `<span class="cnt" id="n">${n}</span>`}</div>`;
+const bar = (p, kw, more, n, sw = '') => `<div class="filters${F(p).fold ? ' on' : ''}">${sw}${kw}<button class="fold" data-fold="${p}" aria-expanded="${!!F(p).fold}">筛选</button><div class="more">${more}${Object.entries(F(p)).some(([k, v]) => v && !['page', 'fold'].includes(k)) ? `<button data-clear="${p}">清除筛选</button>` : ''}</div>${n == null ? '' : `<span class="cnt" id="n">${n}</span>`}</div>`;
 const jump = (home, name, list, on) => `<div class="crumb"><a href="#${home}">返回${name}</a><select data-jump aria-label="切换${name}">${list.map(([v, x]) => `<option value="${esc(v)}"${v === on ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`;
 const editBtn = (t, id, text = '编辑') => `<button class="link" data-edit="${t}" data-id="${esc(id)}">${text}</button>`;
 const sel = (p, k, all, opts) => `<select data-p="${p}" data-f="${k}" aria-label="${all}"><option value="">${all}</option>${opts.map(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}"${F(p)[k] === v ? ' selected' : ''}>${esc(t)}</option>`; }).join('')}</select>`;
@@ -18,8 +18,11 @@ function matters(id) {
   const t = rec('时间线', id); if (t) id = t.所属事项;
   const m = rec('重大事项', id), nodes = m => D.日历节点.filter(c => c.分类 === m.分组 && ['未开始', '进行中'].includes(c.状态) && live(m));
   if (!m) {
-    const row = m => { const nd = nodes(m), c = nd.find(c => isDate(c.节点日期) && daysTo(c.节点日期) >= 0) || nd.find(c => !isDate(c.节点日期)); return `<tr><td><a class="open" href="#${m.唯一编号}"><b>${esc(m.简称)}</b></a><span class="sub">${esc(m.标题)}</span></td><td class="m">${state(m.状态)}</td><td>${esc(m.最新进展.slice(0, 90))}${m.最新进展.length > 90 ? '…' : ''}</td><td class="num m">${esc(m.最新进展披露日)}</td><td class="m">${c ? `<span class="num">${isDate(c.节点日期) ? md(c.节点日期) : esc(c.节点日期)}</span><span class="sub">${esc(c.标题.replace(/^(第.轮回购|重组)：/, ''))}</span>` : ''}</td></tr>`; };
-    return D.重大事项.length ? `<div class="wide"><table class="cards"><thead><tr><th style="width:27%">事项</th><th style="width:90px">状态</th><th>最新进展</th><th style="width:106px">最近披露</th><th style="width:20%">下一个节点</th></tr></thead><tbody>${[['在途', D.重大事项.filter(live)], ['已结束', D.重大事项.filter(m => !live(m))]].filter(g => g[1].length).map(([n, l]) => `<tr class="month"><td colspan="5">${n}</td></tr>${l.map(row).join('')}`).join('')}</tbody></table></div>` : '<p class="quiet">还没有重大事项，点右上角新增。</p>';
+    const row = m => { const c = matterNext(m); return `<tr><td><a class="open" href="#${m.唯一编号}"><b>${esc(m.简称)}</b></a><span class="sub">${esc(m.标题)}</span></td><td class="m">${state(m.状态)}</td><td>${esc(m.最新进展.slice(0, 90))}${m.最新进展.length > 90 ? '…' : ''}</td><td class="num m">${esc(m.最新进展披露日)}</td><td class="m">${c ? `<span class="num">${isDate(c.节点日期) ? md(c.节点日期) : esc(c.节点日期)}</span><span class="sub">${esc(c.标题.replace(/^(第.轮回购|重组)：/, ''))}</span>` : ''}</td></tr>`; };
+    const by = (n, i, f) => { const l = D.重大事项.filter(f).sort((a, b) => b.最新进展披露日.localeCompare(a.最新进展披露日)); return l.length ? [col({ key: 'm' + n, icon: i, name: n, list: l.map(matterCard) })] : []; };
+    const sw = `<div class="filters">${views('matters', [['看板', 'grid'], ['列表', 'list']])}<span class="cnt">${D.重大事项.length} 件</span></div>`;
+    if (D.重大事项.length && VW('matters') === '看板') return sw + cols([...by('推进中', 'up', m => live(m) && m.状态 !== '中止'), ...by('中止', 'flag', m => m.状态 === '中止'), ...by('已完成', 'duty', m => m.状态 === '已完成'), ...by('已终止', 'lock', m => m.状态 === '已终止')]);
+    return D.重大事项.length ? sw + `<div class="wide"><table class="cards"><thead><tr><th style="width:27%">事项</th><th style="width:90px">状态</th><th>最新进展</th><th style="width:106px">最近披露</th><th style="width:20%">下一个节点</th></tr></thead><tbody>${[['在途', D.重大事项.filter(live)], ['已结束', D.重大事项.filter(m => !live(m))]].filter(g => g[1].length).map(([n, l]) => `<tr class="month"><td colspan="5">${n}</td></tr>${l.map(row).join('')}`).join('')}</tbody></table></div>` : '<p class="quiet">还没有重大事项，点右上角新增。</p>';
   }
   const ev = D.时间线.filter(t => t.所属事项 === m.唯一编号), an = kept().filter(a => a.所属事项.includes(m.唯一编号)), nd = nodes(m);
   const row = (k, v) => v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '';
@@ -60,12 +63,18 @@ const ignored = () => { const l = D.公告.filter(a => a.收录状态 === '已�
 
 /* ---------- 节点日历 ---------- */
 const calTabs = on => tabs([['calendar', '节点'], ['history', '往年披露日期']], on);
+// 看板分栏：按离今天多远分，没有日期的单独一栏
+const span = (l, d, a, b) => l.filter(x => isDate(x[d]) && daysTo(x[d]) >= a && daysTo(x[d]) <= b);
+const calBoard = l => {
+  const on = l.filter(isOn), c = (key, name, list, icon = 'cal') => list.length ? [col({ key, icon, name, list: list.map(nodeCard) })] : [];
+  return cols([...c('c0', '日期已过', span(on, '节点日期', -9999, -1), 'past'), ...c('c1', '30 天内', span(on, '节点日期', 0, 30)), ...c('c2', '31 至 90 天', span(on, '节点日期', 31, 90)), ...c('c3', '90 天以后', span(on, '节点日期', 91, 99999)), ...c('c4', '日期待定', on.filter(x => !isDate(x.节点日期)), 'core'), ...c('c5', '已完成和已取消', l.filter(x => !isOn(x)), 'duty')]) + (l.length ? '' : '<p class="quiet">没有符合条件的节点。</p>');
+};
 function calendar() {
   const f = F('cal'), act = c => ['未开始', '进行中'].includes(c.状态), l = D.日历节点.filter(c => (!f.kind || c.分类 === f.kind) && (!f.nature || c.日期性质 === f.nature) && (!f.in || isDate(c.节点日期) && daysTo(c.节点日期) >= 0 && daysTo(c.节点日期) <= +f.in) && (f.done || act(c)));
   const key = c => isDate(c.节点日期) ? c.节点日期.slice(0, 7) : '';
   const months = [...uniq(l.map(key)).sort(), ...(l.some(c => !key(c)) ? [''] : [])];
-  return calTabs('calendar') + bar('cal', '', `${sel('cal', 'in', '全部日期', [['7', '7 天内'], ['30', '30 天内'], ['90', '90 天内']])}${sel('cal', 'kind', '全部分类', uniq(D.日历节点.map(c => c.分类)))}${sel('cal', 'nature', '全部日期性质', uniq(D.日历节点.map(c => c.日期性质)))}<label><input type="checkbox" data-p="cal" data-f="done"${f.done ? ' checked' : ''}>包括已完成和已取消</label>`, `${l.length} 个`) + `
-  <div class="wide"><table class="cards"><thead><tr><th style="width:136px">日期</th><th>节点</th><th style="width:92px">日期性质</th><th style="width:32%">依据</th><th style="width:72px">状态</th></tr></thead><tbody>${months.map(m => `<tr class="month"><td colspan="5">${m ? `${+m.slice(0, 4)} 年 ${+m.slice(5)} 月` : '日期待定'}</td></tr>` + l.filter(c => key(c) === m).map(c => `<tr id="${c.唯一编号}" class="${act(c) ? '' : 'past'}${c.唯一编号 === arg ? ' at' : ''}"><td class="num">${isDate(c.节点日期) ? `${md(c.节点日期)} <span class="dim">${week(c.节点日期)}</span>${act(c) ? `<span class="sub${daysTo(c.节点日期) <= 7 ? ' bad' : ''}">${left(c.节点日期)}</span>` : ''}` : esc(c.节点日期)}</td><td>${open('日历节点', c.唯一编号, esc(c.标题))}<span class="sub">${esc(c.说明)}</span>${trust(c)}</td><td class="num m">${esc(c.日期性质)}</td><td class="m">${esc(c.依据)}<span class="sub">${src(c)}</span></td><td class="num m">${esc(c.状态)}</td></tr>`).join('')).join('')}</tbody></table></div>${l.length ? '' : '<p class="quiet">没有符合条件的节点。</p>'}`;
+  return calTabs('calendar') + bar('cal', '', `${sel('cal', 'in', '全部日期', [['7', '7 天内'], ['30', '30 天内'], ['90', '90 天内']])}${sel('cal', 'kind', '全部分类', uniq(D.日历节点.map(c => c.分类)))}${sel('cal', 'nature', '全部日期性质', uniq(D.日历节点.map(c => c.日期性质)))}<label><input type="checkbox" data-p="cal" data-f="done"${f.done ? ' checked' : ''}>包括已完成和已取消</label>`, `${l.length} 个`, views('calendar', [['看板', 'grid'], ['列表', 'list']])) + (VW('calendar') === '看板' ? calBoard(l) : `
+  <div class="wide"><table class="cards"><thead><tr><th style="width:136px">日期</th><th>节点</th><th style="width:92px">日期性质</th><th style="width:32%">依据</th><th style="width:72px">状态</th></tr></thead><tbody>${months.map(m => `<tr class="month"><td colspan="5">${m ? `${+m.slice(0, 4)} 年 ${+m.slice(5)} 月` : '日期待定'}</td></tr>` + l.filter(c => key(c) === m).map(c => `<tr id="${c.唯一编号}" class="${act(c) ? '' : 'past'}${c.唯一编号 === arg ? ' at' : ''}"><td class="num">${isDate(c.节点日期) ? `${md(c.节点日期)} <span class="dim">${week(c.节点日期)}</span>${act(c) ? `<span class="sub${daysTo(c.节点日期) <= 7 ? ' bad' : ''}">${left(c.节点日期)}</span>` : ''}` : esc(c.节点日期)}</td><td>${open('日历节点', c.唯一编号, esc(c.标题))}<span class="sub">${esc(c.说明)}</span>${trust(c)}</td><td class="num m">${esc(c.日期性质)}</td><td class="m">${esc(c.依据)}<span class="sub">${src(c)}</span></td><td class="num m">${esc(c.状态)}</td></tr>`).join('')).join('')}</tbody></table></div>${l.length ? '' : '<p class="quiet">没有符合条件的节点。</p>'}`);
 }
 function historyPage() {
   const ys = uniq(D.往年披露.map(h => h.报告年度)).sort();
@@ -74,14 +83,18 @@ function historyPage() {
 
 /* ---------- 存量义务 ---------- */
 const dutyDue = n => D.存量义务.filter(o => o.状态 === '履行中' && isDate(o.到期日) && daysTo(o.到期日) >= 0 && daysTo(o.到期日) <= n);
+const dutyBoard = (l, act) => {
+  const on = l.filter(act), c = (key, name, list, icon = 'cal') => list.length ? [col({ key, icon, name, list: list.map(dutyCard) })] : [];
+  return cols([...c('d1', '30 天内到期', span(on, '到期日', 0, 30)), ...c('d2', '31 至 90 天', span(on, '到期日', 31, 90)), ...c('d3', '90 天以后', span(on, '到期日', 91, 99999)), ...c('d4', '没有固定日期', on.filter(o => !isDate(o.到期日)), 'duty'), ...c('d0', '已过期未结清', span(on, '到期日', -9999, -1), 'past'), ...c('d5', '已结束', l.filter(o => !act(o)), 'todo')]) + (l.length ? '' : '<p class="quiet">没有符合条件的义务。</p>');
+};
 function duties() {
   const f = F('duty'), soon = +SET.提醒提前天数 || 14, act = o => ['履行中', '待核实'].includes(o.状态);
   // 先列没到期的，再列没有具体日期的，然后是过了期还没结清的，最后是已经结束的
   const rank = o => !act(o) ? 3 : !isDate(o.到期日) ? 1 : daysTo(o.到期日) < 0 ? 2 : 0;
   const l = D.存量义务.filter(o => (!f.tag || o.标签 === f.tag) && (!f.state || o.状态 === f.state) && (!f.due || (f.due === '过期' ? act(o) && isDate(o.到期日) && daysTo(o.到期日) < 0 : dutyDue(+f.due).includes(o))) && has(o, split(f.kw || ''), ['标题', '内容', '责任主体'])).sort((a, b) => rank(a) - rank(b) || dated(a.到期日).localeCompare(dated(b.到期日)));
   const days = uniq(['14', '30', '90', String(soon), f.due !== '过期' && f.due]).sort((a, b) => a - b);
-  return bar('duty', kwBox('duty', '标题、内容或主体'), `${sel('duty', 'due', '全部到期日', [...days.map(n => [n, `${n} 天内到期`]), ['过期', '已过期未结清']])}${sel('duty', 'tag', '全部标签', uniq(D.存量义务.map(o => o.标签)))}${sel('duty', 'state', '全部状态', uniq(D.存量义务.map(o => o.状态)))}`, `${l.length} 项`) + `
-  <div class="wide"><table class="cards"><thead><tr><th style="width:112px">到期日</th><th>义务</th><th style="width:106px">标签</th><th style="width:19%">责任主体</th><th style="width:92px">状态</th><th style="width:44px">原文</th></tr></thead><tbody>${l.map(o => { const n = isDate(o.到期日) ? daysTo(o.到期日) : 999; return `<tr id="${o.唯一编号}" class="${act(o) ? '' : 'past'}${o.唯一编号 === arg ? ' at' : ''}"><td class="num">${esc(o.到期日)}${act(o) && n <= soon ? `<span class="sub bad">${left(o.到期日)}</span>` : ''}${isDate(o.下一核查日) ? `<span class="sub${act(o) && daysTo(o.下一核查日) < 0 ? ' bad' : ''}">核查 ${o.下一核查日.slice(5)}</span>` : ''}</td><td>${open('存量义务', o.唯一编号, esc(o.标题))}<span class="sub">${esc([o.内容, o.到期说明].filter(Boolean).join('。'))}</span>${trust(o)}</td><td class="num m">${esc(o.标签)}</td><td class="m">${esc(o.责任主体)}</td><td class="num m">${state(o.状态)}</td><td class="m">${src(o, '原文')}</td></tr>`; }).join('')}</tbody></table></div>${l.length ? '' : '<p class="quiet">没有符合条件的义务。</p>'}`;
+  return bar('duty', kwBox('duty', '标题、内容或主体'), `${sel('duty', 'due', '全部到期日', [...days.map(n => [n, `${n} 天内到期`]), ['过期', '已过期未结清']])}${sel('duty', 'tag', '全部标签', uniq(D.存量义务.map(o => o.标签)))}${sel('duty', 'state', '全部状态', uniq(D.存量义务.map(o => o.状态)))}`, `${l.length} 项`, views('duties', [['看板', 'grid'], ['列表', 'list']])) + (VW('duties') === '看板' ? dutyBoard(l, act) : `
+  <div class="wide"><table class="cards"><thead><tr><th style="width:112px">到期日</th><th>义务</th><th style="width:106px">标签</th><th style="width:19%">责任主体</th><th style="width:92px">状态</th><th style="width:44px">原文</th></tr></thead><tbody>${l.map(o => { const n = isDate(o.到期日) ? daysTo(o.到期日) : 999; return `<tr id="${o.唯一编号}" class="${act(o) ? '' : 'past'}${o.唯一编号 === arg ? ' at' : ''}"><td class="num">${esc(o.到期日)}${act(o) && n <= soon ? `<span class="sub bad">${left(o.到期日)}</span>` : ''}${isDate(o.下一核查日) ? `<span class="sub${act(o) && daysTo(o.下一核查日) < 0 ? ' bad' : ''}">核查 ${o.下一核查日.slice(5)}</span>` : ''}</td><td>${open('存量义务', o.唯一编号, esc(o.标题))}<span class="sub">${esc([o.内容, o.到期说明].filter(Boolean).join('。'))}</span>${trust(o)}</td><td class="num m">${esc(o.标签)}</td><td class="m">${esc(o.责任主体)}</td><td class="num m">${state(o.状态)}</td><td class="m">${src(o, '原文')}</td></tr>`; }).join('')}</tbody></table></div>${l.length ? '' : '<p class="quiet">没有符合条件的义务。</p>'}`);
 }
 
 /* ---------- 待办 ---------- */
@@ -195,8 +208,8 @@ function upkeep() {
   const c = k => ck.没成功?.[k] ? `<span class="bad">${esc(ck.没成功[k])}</span>` : t(ck.各项?.[k]);
   const snap = INFO.快照 ? '跟 Claude 重新发布时一起更新' : '';
   const L = READONLY ? [
-    ['公司公告', '巨潮资讯网', snap || '每天 21:47，工作日 16:41 再看一次', '新公告自动列出，标“自动收录，未核对”；核对后的编号、类别和效力从电脑版更新', when.公告],
-    ['股价和指数', '上海证券交易所、东方财富', snap || '工作日收盘后 16:41', '全自动，两个来源的收盘价互相核对', when.行情],
+    ['公司公告', '巨潮资讯网', snap || '每天晚上看两次，工作日收盘后再看三次', '新公告自动列出，标“自动收录，未核对”；核对后的编号、类别和效力从电脑版更新', when.公告],
+    ['股价和指数', '上海证券交易所、东方财富', snap || '工作日收盘后', '全自动，两个来源的收盘价互相核对', when.行情],
     ['财务数据、参考基数', '定期报告', '新报告披露后', '在电脑版确认后更新', when.其他],
     ['重大事项、存量义务、节点', '公告原文', '有新进展时', '在电脑版确认后更新', when.其他],
     ['历史沿革、股权治理、核心问题', '公告和年报', '有变化时', '人工维护', when.其他]

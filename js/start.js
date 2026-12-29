@@ -1,7 +1,7 @@
 'use strict';
 // start.js：导航、切换页面和点击处理。
 
-// 左侧导航：[分组名, [[地址, 名称], …]]
+// 左侧导航：[分组名, [[地址, 名称], …]]。图标和右边的数量在下面两张表里
 const NAV = [
   ['', [['home', '工作台'], ['quote', '股价行情']]],
   ['日常', [['announcements', '公告'], ['matters', '重大事项'], ['calendar', '节点日历'], ['duties', '存量义务'], ['todos', '待办']]],
@@ -9,6 +9,22 @@ const NAV = [
   ['参考', [['guides', '合规指引'], ['learn', '学习与自测'], ['upkeep', '数据维护']]],
   ['系统', [['settings', '设置']]]
 ];
+const NAV_IC = { home: 'home', quote: 'chart', announcements: 'doc', matters: 'flag', calendar: 'cal', duties: 'duty', todos: 'todo', company: 'glance', 'doc-历史沿革': 'past', 'doc-股权治理': 'gov', finance: 'fin', bonds: 'bond', 'doc-核心问题': 'core', entities: 'ent', guides: 'book', learn: 'learn', upkeep: 'sync', settings: 'gear' };
+const GROUP_IC = { 日常: 'day', 公司: 'corp', 参考: 'ref', 系统: 'sys' };
+const NAV_N = { announcements: () => kept().length, matters: () => D.重大事项.filter(live).length, calendar: () => D.日历节点.filter(isOn).length, duties: () => D.存量义务.filter(o => ['履行中', '待核实'].includes(o.状态)).length, todos: () => D.待办.filter(isOn).length };
+// 每一页标题下面的一行说明，数字都现算
+const SUB = {
+  home: () => { const d = iso(now()); return `${+d.slice(0, 4)} 年 ${md(d)} ${week(d)}`; },
+  quote: () => '每个交易日收盘后的数据，不含盘中价格',
+  announcements: () => { const a = kept()[0]; return a ? `最近一份在 ${md(a.公告披露日)}披露，原文链接到巨潮资讯网` : '还没有收录公告'; },
+  matters: () => `在途 ${D.重大事项.filter(live).length} 件，已结束 ${D.重大事项.filter(m => !live(m)).length} 件`,
+  calendar: () => { const c = D.日历节点.find(c => isOn(c) && isDate(c.节点日期) && daysTo(c.节点日期) >= 0); return c ? `最近的一个在 ${md(c.节点日期)}，${left(c.节点日期)}` : '没有未完成的节点'; },
+  duties: () => `${D.存量义务.filter(o => o.状态 === '履行中').length} 项履行中，${dutyDue(30).length} 项在 30 天内到期`,
+  todos: () => `${D.待办.filter(isOn).length} 项没有完成`,
+  company: () => '公司基本情况和最近的主要数字', 'doc-历史沿革': () => D.历史沿革.length ? `${D.历史沿革[0].日期.slice(0, 4)} 年至今的 ${D.历史沿革.length} 个节点，每条都附原文` : '', 'doc-股权治理': () => '控制链、董事高管和制度文件',
+  finance: () => `已收录到 ${(uniq(D.财务数据.map(x => x.报告期)).sort().at(-1) || '—').replace(/年(\d)/, ' 年 $1').replace('月', ' 月')}`, bonds: () => `${D.债券.length} 只，含控股股东发行的`, 'doc-核心问题': () => '看懂这家公司要弄清楚的几件事', entities: () => `${D.主体.length} 个主体，和上市公司是什么关系`,
+  guides: () => '按场景看现行规则和公司章程，结论需人工复核', learn: () => '规则、公司和岗位知识', upkeep: () => '每类数据从哪里来，多久更新一次', settings: () => '备份、来源、导入导出'
+};
 // 地址 → [页面函数, 左侧亮哪一项, 标题, 右上角新增什么]
 const VIEW = {
   home: [home, 'home', '工作台', '待办'], quote: [quotePage, 'quote', '股价行情'],
@@ -41,19 +57,32 @@ function route() {
   if (t === '文档') { const g = rec(t, h)?.分组; return [{ 一页速览: 'company', 财务与监管: 'finance', 债券: 'bonds', 学习: 'learn' }[g] || 'doc-' + g, h]; }
   return t ? [HOME_OF[t] || 'home', h] : ['home', ''];
 }
+const groupOf = on => NAV.find(([, l]) => l.some(([h]) => h === on))?.[0] || '';
 function side(on) {
-  const n = pending().length + sugs().length, cur = h => h === on ? ' aria-current="page"' : '';
-  $('nav').innerHTML = NAV.map(([g, l]) => `${g ? `<h2>${g}</h2>` : ''}${l.map(([h, t]) => `<a href="#${h}"${cur(h)}>${t}${h === 'announcements' && n ? `<span class="n" aria-label="${n} 项待确认">${n}</span>` : ''}</a>`).join('')}`).join('');
+  const n = pending().length + sugs().length, fresh = READONLY ? kept().filter(a => a.自动收录).length : n, shut = keep.get('shut', []), cur = h => h === on ? ' aria-current="page"' : '';
+  const dot = h => h === 'announcements' && fresh ? `<i class="dot" title="${fresh} 份${READONLY ? '待核对' : '待确认'}"></i>` : '';
+  const item = ([h, t]) => { const k = NAV_N[h]?.(); return `<a href="#${h}"${cur(h)} title="${t}" aria-label="${t}">${ic(NAV_IC[h])}<span>${t}</span>${dot(h)}${k ? `<b>${k}</b>` : ''}</a>${h === 'matters' ? `<div class="tree">${D.重大事项.filter(live).map(m => `<a href="#${m.唯一编号}"${m.唯一编号 === arg ? ' aria-current="true"' : ''}><span>${esc(m.简称.replace(/（.*/, ''))}</span>${m.状态 === '中止' ? '<b>中止</b>' : ''}</a>`).join('')}</div>` : ''}`; };
+  $('nav').innerHTML = NAV.map(([g, l]) => { const off = g && shut.includes(g) && g !== groupOf(on); return `<div class="g${off ? ' shut' : ''}">${g ? `<button data-group="${g}" aria-expanded="${!off}">${g}${ic('chev')}${off && l.some(([h]) => dot(h)) ? '<i class="dot"></i>' : ''}</button>` : ''}<div>${l.map(item).join('')}</div></div>`; }).join('');
+  const at = $('nav').querySelector('[aria-current=page]'), nv = $('nav'); if (at) { const a = at.offsetTop - nv.offsetTop, b = a + at.offsetHeight; if (a < nv.scrollTop || b > nv.scrollTop + nv.clientHeight) nv.scrollTop = a - nv.clientHeight / 2; }
   document.querySelectorAll('.dock a').forEach(a => a.getAttribute('href') === '#' + on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  const r = bars('sh600673').at(-1), p = $('px'); p.hidden = !r;
-  if (r) { p.className = 'px ' + tone(r[CH]); p.innerHTML = `<b>${px(r[C])}</b>${r[CH] == null ? move(r) : sign(r[PC]) + '%'}`; p.title = `${r[DT]} 收盘`; }
-  const js = k => { try { return JSON.parse(SET[k]).时间; } catch { return ''; } }, W = INFO.监测 || {}, t = s => s ? esc(s.slice(5, 16)) : '还没有';
+  const r = bars('sh600673').at(-1), js = k => { try { return JSON.parse(SET[k]).时间; } catch { return ''; } }, W = INFO.监测 || {}, t = s => s ? esc(s.slice(5, 16)) : '还没有';
   $('asof').innerHTML = `<div><dt>行情</dt><dd>${r ? r[DT].slice(5) + ' 收盘' : '还没有'}</dd></div><div><dt>公告更新</dt><dd>${t(READONLY ? W.公告 : js('拉取状态'))}</dd></div>${READONLY ? `<div><dt>资料核验</dt><dd>${esc((INFO.数据截至 || '').slice(5))}</dd></div>` : ''}`;
+}
+const slim = on => { document.body.classList.toggle('slim', on); $('fold').setAttribute('aria-expanded', !on); $('fold').title = on ? '展开左侧栏' : '收起左侧栏'; };
+slim(keep.get('slim', false));
+$('fold').innerHTML = ic('fold');
+$('fold').addEventListener('click', () => { const on = !document.body.classList.contains('slim'); slim(on); keep.set('slim', on); if (view === 'quote') drawChart(); });
+$('nav').addEventListener('click', e => { const g = e.target.closest('[data-group]')?.dataset.group; if (!g) return; const l = keep.get('shut', []), box = e.target.closest('.g'), off = !box.classList.contains('shut'); box.classList.toggle('shut', off); e.target.closest('button').setAttribute('aria-expanded', !off); keep.set('shut', off ? [...l.filter(x => x !== g), g] : l.filter(x => x !== g)); });
+document.querySelectorAll('[data-ic]').forEach(e => e.insertAdjacentHTML('afterbegin', ic(e.dataset.ic)));
+// 顶部的面包屑：分组 > 页面 > 某一条
+function trail(on, title) {
+  const g = groupOf(on), r = arg && ['matters', 'guides'].includes(view) && rec(tableOf(arg) === '时间线' ? '重大事项' : tableOf(arg), tableOf(arg) === '时间线' ? rec('时间线', arg)?.所属事项 : arg), last = r && (r.简称 || r.场景);
+  $('trail').innerHTML = [g && `<span>${ic(GROUP_IC[g])}${g}</span>`, `<${last ? `a href="#${on}"` : 'b'}>${ic(NAV_IC[on] || 'find')}${title}</${last ? 'a' : 'b'}>`, last && `<b>${esc(last)}</b>`].filter(Boolean).join(ic('next'));
 }
 function draw() {
   const [fn, on, title, add] = VIEW[view] || VIEW.home;
   main.innerHTML = fn(arg);
-  $('title').textContent = title; const d = iso(now()); $('sub').textContent = view === 'home' ? `${+d.slice(0, 4)} 年 ${md(d)} ${week(d)}` : '';
+  $('title').textContent = title; $('sub').textContent = SUB[on]?.() || ''; trail(on, title);
   document.title = title === '工作台' ? NAME : `${title} - ${NAME}`;
   $('add').hidden = !add; if (add) $('add').textContent = '新增' + (LABEL[add] || add);
   side(on); tip.hidden = true;
@@ -119,6 +148,8 @@ main.addEventListener('click', async e => {
   const era = e.target.closest('[data-era]'); if (era) { e.preventDefault(); return $('era-' + era.dataset.era).scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
   const b = e.target.closest('button,[data-open]'); if (!b) return; const d = b.dataset;
   if (d.edit) return editDrawer(d.edit, d.id);
+  if (d.view) { keep.now = { ...keep.get('view', {}), ...keep.now, [d.view]: d.v }; keep.set('view', keep.now); if (arg && view !== 'matters') { location.hash = view; return; } const y0 = scrollY; draw(); scrollTo(0, y0); return main.querySelector(`[data-view="${d.view}"][data-v="${d.v}"]`)?.focus({ preventScroll: true }); }
+  if (d.rest) { opened[d.rest] = true; const y0 = scrollY, x0 = b.closest('.cols').scrollLeft; draw(); scrollTo(0, y0); main.querySelector('.cols').scrollLeft = x0; return; }
   if (d.fold) { F(d.fold).fold = !F(d.fold).fold; return draw(); }
   if (d.adopt) { b.disabled = true; return adopt(d.adopt).catch(x => { fail(x); b.disabled = false; }); }
   if (d.seen || d.skip) return quick('待确认更新', { 唯一编号: d.seen || d.skip, 状态: d.seen ? '已采纳' : '已忽略' }, d.seen ? '已核对' : '已忽略，不会再提');

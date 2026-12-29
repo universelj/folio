@@ -1,5 +1,5 @@
 'use strict';
-// home.js：首页。先看股价和四个数字，再看接下来的日子、在途事项和新公告。
+// home.js：首页。先看股价，再看分栏看板（节点、义务、在途事项、公告），也可以换成时间轴。
 
 function axis() {
   const t = new Date(now()), M = k => Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + k, 1), a = M(-2), b = M(5) + 6 * DAY;
@@ -22,33 +22,35 @@ function axis() {
     const wait = first && D.日历节点.find(c => c.分类 === m.分组 && !isDate(c.节点日期) && c.状态 === '进行中');
     return `<div class="lane"><a href="#${m.唯一编号}"><b>${esc(m.简称)}</b>${state(m.状态)}</a><div class="track">${grid}<i class="run ${stop ? 'stop' : ''}" style="left:${s}%;width:${Math.max(tp - s, 0)}%"></i>${evs.map(e => `<a class="ev ${stop && /中止/.test(e.内容) ? 'stop' : ''}" href="#${m.唯一编号}" style="left:${pos(utc(e.日期))}%" aria-label="${esc(e.日期 + ' ' + e.内容)}" ${tipAttr(md(e.日期), e.内容)}></a>`).join('')}${first ? nodes(m.分组) : ''}${wait && tp < 60 ? `<a class="open note" href="#${wait.唯一编号}" data-open="日历节点" data-id="${wait.唯一编号}" style="left:${tp + 1.5}%">${esc(wait.标题.replace(/^[^：]*：/, '').split('，')[0].slice(0, 30))}</a>` : ''}</div></div>`;
   }).join('') + ['重组', '回购', '增持', '定期报告', '债券', '授权与协议', '其他'].filter(k => !drawn.has(k)).map(k => { const n = nodes(k); return n ? `<div class="lane"><a href="#calendar?kind=${encodeURIComponent(k)}"><b>${k}</b></a><div class="track">${grid}${n}</div></div>` : ''; }).join('');
-  return `<div class="axis">${head}${rows}</div><div class="legend"><span><i></i>已披露的进展</span><span><i class="a"></i>法定截止</span><span><i class="b"></i>其他日期</span></div>`;
+  return `<div class="axis box">${head}${rows}</div><div class="legend"><span><i></i>已披露的进展</span><span><i class="a"></i>法定截止</span><span><i class="b"></i>其他日期</span></div>`;
 }
 
+// 看板、列表、时间轴之间切换，记住上次的选择
+const views = (k, l) => `<div class="tabs mini" role="group" aria-label="换一种看法">${l.map(([t, i]) => `<button data-view="${k}" data-v="${t}" aria-pressed="${VW(k) === t}">${ic(i)}${t}</button>`).join('')}</div>`;
+const VW = k => arg && ['calendar', 'duties'].includes(k) ? '列表' : keep.now?.[k] || keep.get('view', {})[k] || '看板';
 const fetchState = () => { try { return JSON.parse(SET.拉取状态); } catch { return null; } };
 const lastBackup = () => INFO.备份[0];
-// 接下来要到的日子：节点和义务合在一起，按日期排
-function coming(days) {
-  const inR = d => isDate(d) && daysTo(d) >= 0 && daysTo(d) <= days;
-  return [
-    ...D.日历节点.filter(c => ['未开始', '进行中'].includes(c.状态) && inR(c.节点日期)).map(c => ({ t: '日历节点', r: c, d: c.节点日期, k: c.日期性质 })),
-    ...D.存量义务.filter(o => o.状态 === '履行中' && inR(o.到期日)).map(o => ({ t: '存量义务', r: o, d: o.到期日, k: o.标签 }))
-  ].sort((a, b) => a.d.localeCompare(b.d));
-}
+const isOn = c => ['未开始', '进行中'].includes(c.状态);
+const nodeCard = c => card({ t: '日历节点', id: c.唯一编号, icon: KIND_IC[c.分类], kind: c.分类 || '其他', pill: pill(isOn(c) ? c.日期性质 : c.状态, isOn(c) && c.日期性质 === '法定截止' ? 'go' : ''), name: c.标题, big: isOn(c) && isDate(c.节点日期) && inDays(c.节点日期), date: day(c.节点日期), foot: isDate(c.节点日期) ? week(c.节点日期) : '', off: !isOn(c) });
+const dutyCard = o => card({ t: '存量义务', id: o.唯一编号, icon: KIND_IC[o.标签], kind: o.标签, pill: o.状态 === '履行中' ? '' : pill(o.状态), name: o.标题.replace(/^单笔担保到期：/, ''), big: ['履行中', '待核实'].includes(o.状态) && isDate(o.到期日) && inDays(o.到期日), date: day(o.到期日), foot: `<em>${esc(o.责任主体)}</em>`, off: !['履行中', '待核实'].includes(o.状态) });
+const matterNext = m => { const l = D.日历节点.filter(c => c.分类 === m.分组 && isOn(c) && live(m)); return l.find(c => isDate(c.节点日期) && daysTo(c.节点日期) >= 0) || l.find(c => !isDate(c.节点日期)); };
+const matterCard = m => { const c = matterNext(m); return card({ id: m.唯一编号, icon: KIND_IC[m.分组], kind: m.分组, pill: pill(m.状态, stateTone(m.状态)), name: m.简称, text: live(m) ? m.最新进展 : m.关键数字 || m.最新进展, date: day(m.最新进展披露日) + '披露', foot: c && isDate(c.节点日期) ? `<em>下一步 ${md(c.节点日期)}</em>` : '', off: !live(m) }); };
+const annCard = a => card({ t: '公告', id: a.唯一编号, icon: KIND_IC[a.类别] || 'doc', kind: a.类别, pill: a.收录状态 === '待确认' ? pill('待确认', 'stop') : a.自动收录 ? pill('未核对') : '', name: short(a.标题), date: day(a.公告披露日), foot: esc(a.公告编号) });
+const asDate = s => isDate(s) ? s : '9999';
 
 function home() {
   const soon = +SET.提醒提前天数 || 14, wait = READONLY ? kept().filter(a => a.自动收录).length : pending().length + sugs().length, old = READONLY ? 0 : stale().length;
-  const due = dutyDue(soon).length, going = D.重大事项.filter(live), m = iso(now()).slice(0, 7), mon = D.日历节点.filter(c => c.节点日期.startsWith(m) && ['未开始', '进行中'].includes(c.状态)).length;
-  const next30 = D.日历节点.filter(c => ['未开始', '进行中'].includes(c.状态) && isDate(c.节点日期) && daysTo(c.节点日期) >= 0 && daysTo(c.节点日期) <= 30).length;
-  const kpi = (n, t, h, hot) => `<a href="${h}"${hot && n ? ' class="hot"' : ''}><b class="fig-n">${n}</b>${t}</a>`;
-  const next = coming(45), todo = D.待办.filter(w => ['未开始', '进行中'].includes(w.状态) && w.类型 !== '请教').sort((a, b) => (a.截止日 || '9').localeCompare(b.截止日 || '9'));
-  const f = fetchState(), b = lastBackup(), bOld = !b || -daysTo(b.时间.slice(0, 10)) > 1;
+  const due = dutyDue(soon).sort((a, b) => a.到期日.localeCompare(b.到期日)), going = D.重大事项.filter(live).sort((a, b) => b.最新进展披露日.localeCompare(a.最新进展披露日)), nodes = D.日历节点.filter(c => isOn(c) && isDate(c.节点日期) && daysTo(c.节点日期) >= 0);
+  const in30 = nodes.filter(c => daysTo(c.节点日期) <= 30), ann = D.公告.filter(a => a.收录状态 !== '已忽略'), todo = D.待办.filter(w => isOn(w) && w.类型 !== '请教').sort((a, b) => (a.截止日 || '9').localeCompare(b.截止日 || '9'));
+  const f = fetchState(), b = lastBackup(), bOld = !b || -daysTo(b.时间.slice(0, 10)) > 1, now_ = VW('home');
+  const note = (n, t, h) => n ? `<a class="note-l" href="${h}"><i></i>${n} ${t}</a>` : '';
   return `${baseExpired() || baseDue() ? `<p class="warn">${baseExpired() ? '合规参考金额的基数已过期，勿使用。' : '年报的预约披露日已到，合规参考金额还在用旧年度的基数，请先看新年报披露没有。'}<a class="src" href="#amounts">查看</a></p>` : ''}${board()}
-  <section><div class="kpi">${kpi(due, `项义务 ${soon} 天内到期`, `#duties?due=${soon}`, true)}${kpi(going.length, '件重大事项在途', '#matters')}${READONLY ? kpi(wait, '份新公告待核对', '#announcements?new=1') : kpi(wait, '项更新等你确认', '#pending', true)}${old ? kpi(old, '条记录该核验了', '#stale', true) : kpi(next30, '个节点在 30 天内', '#calendar?in=30')}</div></section>
-  <section><div class="sec"><h2>在途事项与节点</h2><a href="#matters">全部事项</a></div>${axis()}</section>
-  <div class="two"><section><div class="sec"><h2>接下来的日子</h2><a href="#calendar">节点日历</a></div><ul class="rows">${next.slice(0, 8).map(x => `<li><span class="num">${md(x.d)}</span><span>${open(x.t, x.r.唯一编号, esc(x.r.标题))}</span><span class="r${daysTo(x.d) <= 7 ? ' bad' : ''}">${left(x.d)}</span></li>`).join('') || '<li>45 天内没有节点和到期义务。</li>'}</ul></section>
-  <section><div class="sec"><h2>最新公告</h2><a href="#announcements">全部公告</a></div><ul class="rows">${D.公告.filter(a => a.收录状态 !== '已忽略').slice(0, 8).map(a => `<li><span class="num dim">${esc(a.公告披露日.slice(5))}</span><span>${open('公告', a.唯一编号, esc(short(a.标题)))}</span><span class="r${a.收录状态 === '待确认' ? ' bad' : ''}">${a.收录状态 === '待确认' ? '待确认' : a.自动收录 ? '未核对' : esc(a.类别.slice(0, 5))}</span></li>`).join('')}</ul></section></div>
-  <section><div class="sec"><h2>${READONLY ? '学习计划' : '待办'}</h2><a href="#todos">全部待办</a></div>${todo.length ? `<ul class="todo">${todo.slice(0, READONLY ? 4 : 6).map(todoItem).join('')}</ul>` : '<p class="quiet">没有待办。</p>'}</section>
+  <section><div class="bh"><h2>事务总览</h2>${views('home', [['看板', 'grid'], ['时间轴', 'line']])}<span class="notes">${READONLY ? note(wait, '份新公告待核对', '#announcements?new=1') : note(wait, '项更新等你确认', '#pending')}${note(old, '条记录该核验了', '#stale')}</span></div>${now_ === '时间轴' ? axis() : cols([
+    col({ key: 'h1', icon: 'cal', name: '30 天内的节点', n: in30.length, href: '#calendar?in=30', list: (in30.length ? in30 : nodes).slice(0, 3).map(nodeCard), none: '没有未完成的节点' }),
+    col({ key: 'h2', icon: 'duty', name: `${soon} 天内到期的义务`, n: due.length, href: `#duties?due=${soon}`, list: due.slice(0, 3).map(dutyCard), none: `${soon} 天内没有到期的义务` }),
+    col({ key: 'h3', icon: 'flag', name: '在途事项', n: going.length, href: '#matters', list: going.slice(0, 3).map(matterCard), none: '没有在途事项' }),
+    col({ key: 'h4', icon: 'doc', name: '最新公告', n: ann.length, href: '#announcements', list: ann.slice(0, 3).map(annCard), none: '还没有公告' })])}</section>
+  <section><div class="bh"><h2>${READONLY ? '学习计划' : '待办'}</h2><a class="src" href="#todos">全部 ${D.待办.filter(isOn).length} 项</a></div>${todo.length ? `<ul class="todo box">${todo.slice(0, READONLY ? 4 : 6).map(todoItem).join('')}</ul>` : '<p class="quiet">没有待办。</p>'}</section>
   <div class="runs edit"><span class="${f && !f.成功 ? 'bad' : ''}">${f ? (f.成功 ? `公告更新于 ${esc(f.时间.slice(5, 16))}，${f.新增 ? `新增 ${f.新增} 份` : '没有新公告'}${f.说明 ? '。' + esc(f.说明) : ''}` : `${esc(f.时间.slice(5, 16))} 没有取到公告。${esc(f.说明)}`) : '还没有取过公告'}</span><button class="link" data-act="fetch">现在更新公告</button><span class="${bOld ? 'bad' : ''}">${b ? `最近备份 ${esc(b.时间.slice(5, 16))}` : '还没有备份'}</span><a class="src" href="#upkeep">各项数据的更新情况</a></div>`;
 }
 const linked = w => { const id = (w.关联记录 || '').split('|')[0], t = id && tableOf(id); return t && rec(t, id) ? [t, rec(t, id)] : null; };

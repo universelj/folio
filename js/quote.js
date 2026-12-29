@@ -15,20 +15,20 @@ const ex = d => QT.行情.sh600673?.除权?.[d];
 const move = r => r[CH] == null ? (ex(r[DT]) ? '除息日' : '—') : `${sign(r[CH])}（${sign(r[PC])}%）`;
 const bigNum = n => n == null ? '—' : n >= 1e12 ? (n / 1e12).toFixed(2) + ' 万亿' : n >= 1e8 ? (n / 1e8).toFixed(2) + ' 亿' : (n / 1e4).toFixed(0) + ' 万';
 
-// 首页的小走势图：近 30 个交易日的收盘价，颜色跟当天涨跌走
-function spark(l, id) {
-  const p = l.slice(-30).map(r => r[C]); if (p.length < 2) return '';
-  const w = 92, h = 62, lo = Math.min(...p), hi = Math.max(...p), k = (hi - lo) || 1, t = tone(l.at(-1)[CH]);
-  const pt = p.map((v, i) => `${(i * w / (p.length - 1)).toFixed(1)},${(4 + (hi - v) / k * 38).toFixed(1)}`).join(' ');
-  return `<svg viewBox="0 0 ${w} ${h}" class="${t}" aria-hidden="true"><defs><linearGradient id="g-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".34"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><polygon points="0,56 ${pt} ${w},56" fill="url(#g-${id})"/><polyline points="${pt}" stroke="currentColor" stroke-width="1.5"/><path d="M0 60.500H${w}" stroke="#e0e0e0" stroke-dasharray="4 3"/></svg>`;
+// 首页的点阵走势：每一列是一个交易日的收盘价，点越高价格越高，最近 5 个交易日用棕色
+function dots(l, n, rows) {
+  const p = l.slice(-n).map(r => r[C]); if (p.length < 2) return '';
+  const lo = Math.min(...p), k = (Math.max(...p) - lo) || 1, S = 8, h = rows * S;
+  return `<svg class="dots" viewBox="0 0 ${p.length * S} ${h}" aria-hidden="true">${p.map((v, i) => { const on = i >= p.length - 5, top = 1 + Math.round((v - lo) / k * (rows - 1)); return `<g${on ? ' class="on"' : ''}>${Array.from({ length: top }, (_, j) => `<circle cx="${i * S + S / 2}" cy="${h - j * S - S / 2}" r="1.9"/>`).join('')}</g>`; }).join('')}</svg>`;
 }
 const quoteList = () => Object.entries(QT.行情).sort(([a], [b]) => (b === 'sh600673') - (a === 'sh600673')); // 东阳光排第一
 const srcNames = () => uniq(Object.values(QT.行情).map(x => x.来源)).join('、');
+const chg = r => r[CH] == null ? pill(ex(r[DT]) ? '除息日' : '—') : `<span class="pill ${tone(r[CH])}">${r[CH] ? ic(r[CH] > 0 ? 'rise' : 'fall') : ''}${Math.abs(r[PC]).toFixed(2)}%</span>`;
 function board() {
   const l = quoteList().filter(([, x]) => x.日线?.length); if (!l.length) return '';
-  const day = l[0][1].日线.at(-1)[DT], same = l.every(([, x]) => x.日线.at(-1)[DT] === day);
-  return `<section><div class="board">${l.map(([k, x]) => { const r = x.日线.at(-1); return `<a href="#quote?code=${k}"><span class="nm">${esc(x.名称)}${same ? '' : `<span class="quiet num"> ${r[DT].slice(5)}</span>`}</span><span class="fig-n ${tone(r[CH])}"><b>${px(r[C])}</b><i>${move(r).replace('（', ' (').replace('）', ')')}</i></span>${spark(x.日线, k)}</a>`; }).join('')}</div>
-  <p class="cap"><span>${day} ${week(day)}收盘</span><span>来源：${esc(srcNames())}</span><span>小图为近 30 个交易日收盘价</span><button class="link" data-act="fetch-quotes">更新行情</button></p></section>`;
+  const last = l[0][1].日线.at(-1)[DT];
+  return `<section><div class="board">${l.map(([k, x], i) => { const r = x.日线.at(-1); return `<a class="${i ? '' : 'lead'}" href="#quote?code=${k}"><span class="top"><span>${i ? '' : ic('chart')}${esc(x.名称)}</span>${chg(r)}</span><b class="fig-n">${px(r[C])}</b><span class="lb">${r[DT] === last ? '' : `${md(r[DT])}，`}${r[CH] == null ? '收盘价' : `较上日 <span class="${tone(r[CH])}">${sign(r[CH])}</span>`}</span>${i ? dots(x.日线, 28, 7) : dots(x.日线, 52, 9)}</a>`; }).join('')}</div>
+  <p class="cap"><span>${md(last)} ${week(last)}收盘</span><span>来源：${esc(srcNames())}</span><span>点阵是近期每个交易日的收盘价，棕色为最近 5 天</span><button class="link" data-act="fetch-quotes">更新行情</button></p></section>`;
 }
 
 /* ---------- 详情页 ---------- */
@@ -40,7 +40,7 @@ function quotePage() {
   const seg = (k, list) => `<div class="seg" role="group">${list.map(v => `<button data-q="${k}" data-v="${v}" aria-pressed="${QS[k] === v}">${v}</button>`).join('')}</div>`;
   const cell = (k, v, t = '') => `<div ${t}><dt>${k}</dt><dd>${v}</dd></div>`;
   return `<div class="tabs">${quoteList().map(([k, v]) => `<a href="#quote?code=${k}"${k === QS.code ? ' aria-current="page"' : ''}>${esc(v.名称)}</a>`).join('')}</div>
-  <div class="qh fig-n ${tone(r[CH])}"><span class="p">${px(r[C])}</span><span class="c">${move(r)}</span></div>
+  <div class="qh fig-n"><span class="p">${px(r[C])}</span><span class="c ${tone(r[CH])}">${sign(r[CH])}</span>${chg(r)}</div>
   <p class="cap" style="margin-top:4px"><span>${r[DT]} ${week(r[DT])}收盘</span><span>来源：${esc(x.来源)}</span><span>取数时间 ${esc(QT.更新时间)}</span><button class="link" data-act="fetch-quotes">更新行情</button></p>
   <dl class="qst">${cell('今开', px(r[O]))}${cell('最高', px(r[H]))}${cell('最低', px(r[L]))}${cell('昨收', r[CH] == null ? '—' : px(r[C] - r[CH]))}${cell('成交量', bigNum(r[V]) + '股')}${cell('成交额', bigNum(r[A]))}${cell('近一年最高', px(hi[H]), tipAttr(hi[DT], '近一年盘中最高价'))}${cell('近一年最低', px(lo[L]), tipAttr(lo[DT], '近一年盘中最低价'))}</dl>
   <div class="qbar">${seg('mode', me ? ['走势', 'K 线', '对比上证'] : ['走势', 'K 线'])}${seg('span', Object.keys(SPAN))}</div>
