@@ -55,6 +55,8 @@ def check(rows):
 
 def quotes(log):
     old = read('quotes.json', {}); have = old.get('行情', {}); done = NOW.strftime('%H:%M') >= '15:30'; ok = True
+    last = {k: v['日线'][-1][0] for k, v in have.items() if v.get('日线')}
+    if '--全部' not in sys.argv and len(last) == len(CODES) and set(last.values()) == {NOW.strftime('%Y-%m-%d')}: print('当天行情已经有了，这次不取'); return False
     out = {}
     for code, mk, name in CODES:
         cur = have.get(mk + code, {}); rows = {r[0]: r for r in cur.get('日线', [])}
