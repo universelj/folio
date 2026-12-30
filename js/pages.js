@@ -27,7 +27,7 @@ function matters(id) {
   const ev = D.时间线.filter(t => t.所属事项 === m.唯一编号), an = kept().filter(a => a.所属事项.includes(m.唯一编号)), nd = nodes(m);
   const row = (k, v) => v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '';
   return jump('matters', '重大事项', D.重大事项.map(x => [x.唯一编号, x.简称]), m.唯一编号) + `<article class="detail"><div class="dochead" style="margin:0"><h2>${esc(m.标题)}</h2>${editBtn('重大事项', m.唯一编号)}</div><div class="meta">${state(m.状态)}<span>最近披露 ${esc(m.最新进展披露日)}</span><span>核验 ${esc(m.最后核验日)}</span>${m.核验程度 !== '已看原文' ? `<span>${esc(m.核验程度)}</span>` : ''}${src(m)}</div>
-  <dl class="facts">${row('最新进展', br(m.最新进展))}${row('关键数字', m.关键数字 && `<ul>${m.关键数字.split('；').map(x => `<li>${esc(x)}</li>`).join('')}</ul>`)}${row('尚待程序', br(m.尚待程序))}${row('接下来', nd.length && nd.slice(0, 5).map(c => `${isDate(c.节点日期) ? md(c.节点日期) : esc(c.节点日期)}　${open('日历节点', c.唯一编号, esc(c.标题.replace(/^第三轮回购：/, '')))}`).join('<br>'))}${row('备注', br(m.备注))}</dl>
+  <dl class="facts">${row('最新进展', br(m.最新进展))}${row('关键数字', m.关键数字 && `<ul>${m.关键数字.split('；').map(x => `<li>${esc(x)}</li>`).join('')}</ul>`)}${row('尚待程序', br(m.尚待程序))}${row('接下来', nd.length && nd.slice(0, 5).map(c => `${isDate(c.节点日期) ? md(c.节点日期) : esc(c.节点日期)}　${open('日历节点', c.唯一编号, esc(c.标题.replace(/^第三轮回购：/, '')))}`).join('<br>'))}${row('怎么归的类', br(m.判断依据))}${row('备注', br(m.备注))}</dl>
   <div class="sec" style="margin:32px 0 10px"><h3 style="margin:0">时间线</h3><button class="link" data-new="时间线" data-preset='${esc(JSON.stringify({ 所属事项: m.唯一编号 }))}'>加一条</button></div>
   <ol class="steps">${ev.map(t => `<li id="${t.唯一编号}"${/中止|终止/.test(t.内容) ? ' class="stop"' : ''}><div><span class="num dim">${esc(t.日期)}</span><span>${open('时间线', t.唯一编号, esc(t.内容))}</span>${src(t, t.公告编号)}</div></li>`).join('')}</ol>
   ${an.length ? `<section><div class="sec"><h2>相关公告</h2><a href="#announcements?matter=${m.唯一编号}">全部 ${an.length} 份</a></div><ul class="rows">${an.slice(0, 6).map(a => `<li><span class="num dim">${esc(a.公告披露日)}</span><span>${open('公告', a.唯一编号, esc(short(a.标题)))}</span><span class="r">${src(a, a.公告编号 || '原文')}</span></li>`).join('')}</ul></section>` : ''}</article>`;
@@ -35,7 +35,7 @@ function matters(id) {
 
 /* ---------- 公告 ---------- */
 const sugs = () => (D.待确认更新 || []).filter(x => x.状态 === '待确认');
-const annTabs = on => READONLY ? '' : tabs([['announcements', '公告库'], ['pending', `待确认${pending().length + sugs().length ? ` ${pending().length + sugs().length}` : ''}`], ['ignored', '已忽略']], on);
+const annTabs = on => READONLY || !D.公告.some(a => a.收录状态 === '已忽略') ? '' : tabs([['announcements', '公告库'], ['ignored', '已忽略']], on);
 function announcements() {
   const f = F('ann'), A = kept();
   const r = A.filter(a => (!f.kind || a.类别 === f.kind) && (!f.matter || a.所属事项.includes(f.matter)) && (!f.state || a.状态 === f.state) && (!f.year || a.公告披露日.startsWith(f.year)) && (!f.trust || a.核验程度 === f.trust) && (!f.new || a.自动收录) && has(a, split(f.kw || ''), ['标题', '公告编号', '摘要']));
@@ -45,21 +45,7 @@ function announcements() {
   + (r.length ? `<div class="wide"><table class="cards"><thead><tr><th style="width:104px">披露日</th><th>标题</th><th style="width:118px">类别</th><th style="width:104px">公告编号</th><th style="width:88px">效力</th><th style="width:44px">原文</th></tr></thead><tbody>${r.slice(f.page * PAGE, f.page * PAGE + PAGE).map(a => `<tr id="${a.唯一编号}"${a.唯一编号 === arg ? ' class="at"' : ''}><td class="num dim">${esc(a.公告披露日)}</td><td>${open('公告', a.唯一编号, hl(short(a.标题), ws))}${a.摘要 ? `<span class="sub">${hl(a.摘要.slice(0, 80), ws)}</span>` : ''}${a.状态 === '有效' ? '' : `<span class="sub">${esc(a.状态说明)}</span>`}${a.自动收录 ? '<span class="sub">自动收录，未核对</span>' : trust(a)}</td><td class="num m">${esc(a.类别)}</td><td class="num dim m">${hl(a.公告编号, ws)}</td><td class="num m${a.状态 === '有效' ? ' dim' : ' bad'}">${esc(a.状态)}</td><td class="m">${src(a, '原文')}</td></tr>`).join('')}</tbody></table></div>
   ${last ? `<div class="pager"><span>第 ${f.page + 1} 页，共 ${last + 1} 页</span><div><button data-page="-1"${f.page ? '' : ' disabled'}>上一页</button><button data-page="1"${f.page < last ? '' : ' disabled'}>下一页</button></div></div>` : ''}` : '<p class="quiet">没有符合条件的公告。</p>');
 }
-// 自动发现的数据更新：逐条列出现在的值和建议的值，可以改，点“采纳”才生效
-function sugHTML(x) {
-  const one = (e, i) => {
-    const cur = e.记录.唯一编号 && rec(e.表, e.记录.唯一编号), S = SCHEMA.表[e.表], name = e.表 === '财务数据' ? `${e.记录.指标}（${e.记录.单位}）` : nameOf(e.表, cur || e.记录);
-    const key = { 财务数据: '数值', 参考基数: '金额', 日历节点: '节点日期' }[e.表] || S.标题字段;
-    return `<tr><td style="width:36px"><input type="checkbox" checked data-pickrow="${i}" aria-label="采纳 ${esc(name)}"></td><td>${esc(name)}</td><td class="old num">${cur ? esc(cur[key]) : '现在没有'}</td><td style="width:230px"><input data-newval="${i}" data-key="${key}" value="${esc(e.记录[key])}" aria-label="${esc(name)}的新值"></td></tr>`;
-  };
-  return `<div class="sug" id="${x.唯一编号}" data-sug="${x.唯一编号}"><div class="dochead" style="margin-bottom:4px"><b>${esc(x.标题)}</b><span class="num quiet">${esc(x.发现日)}</span></div><p class="quiet">${esc(x.说明)}　${out(x.原文链接, '对照原文')}</p>${x.改动.length ? `<div class="wide"><table><thead><tr><th></th><th>项目</th><th>现在</th><th>建议改为</th></tr></thead><tbody>${x.改动.map(one).join('')}</tbody></table></div>` : ''}<div class="btns">${x.改动.length ? `<button class="primary" data-adopt="${x.唯一编号}">采纳勾选的</button>` : `<button class="primary" data-seen="${x.唯一编号}">已核对</button>`}<button data-skip="${x.唯一编号}">忽略</button></div></div>`;
-}
-const picked = a => (a.摘录 || []).length ? `<span class="sub">${esc(a.摘录.slice(0, 2).map(x => x.内容).join('；').slice(0, 110))}</span>` : '';
-const pendingPage = () => annTabs('pending')
-  + (pending().length ? `<section><div class="sec"><h2>新公告</h2></div><p class="quiet" style="margin-bottom:12px">类别和事项按标题判断，标题下面是从原文自动摘出的数字。核对后收录，才会进时间线、节点和义务。</p><div class="wide"><table class="rec cards"><thead><tr><th style="width:104px">披露日</th><th>标题</th><th style="width:118px">建议类别</th><th style="width:118px">建议事项</th><th style="width:140px"></th></tr></thead><tbody>${pending().map(a => `<tr id="${a.唯一编号}"><td class="num dim">${esc(a.公告披露日)}</td><td>${open('公告', a.唯一编号, esc(short(a.标题)))}${picked(a)}${a.核验程度 === '仅见转载' ? '<span class="sub">来自备用来源，还没有公告原文链接</span>' : ''}</td><td class="num m">${esc(a.类别)}</td><td class="num m">${a.所属事项.map(i => esc(rec('重大事项', i)?.简称)).join('<br>')}</td><td class="num r">${editBtn('公告', a.唯一编号, '核对收录')}<button class="link" data-ignore="${a.唯一编号}">忽略</button></td></tr>`).join('')}</tbody></table></div></section>` : '')
-  + (sugs().length ? `<section><div class="sec"><h2>数据更新</h2></div>${sugs().map(sugHTML).join('')}</section>` : '')
-  + (pending().length + sugs().length ? '' : `<p class="quiet">没有等你确认的更新。工作台开着并且联网时，公告每 ${esc(SET.拉取间隔小时 || '4')} 小时看一次，财务、质押和日历每天看一次。</p><p class="btns"><button data-act="fetch">现在更新公告</button><button data-act="watch">现在检查其他数据</button></p>`);
-const ignored = () => { const l = D.公告.filter(a => a.收录状态 === '已忽略'); return annTabs('ignored') + (l.length ? `<table class="rec"><thead><tr><th>披露日</th><th>标题</th><th></th></tr></thead><tbody>${l.map(a => `<tr><td class="num dim">${esc(a.公告披露日)}</td><td>${open('公告', a.唯一编号, esc(short(a.标题)))}</td><td class="r"><button class="link" data-unignore="${a.唯一编号}">放回待确认</button></td></tr>`).join('')}</tbody></table>` : '<p class="quiet">没有忽略过公告。</p>'); };
+const ignored = () => { const l = D.公告.filter(a => a.收录状态 === '已忽略'); return annTabs('ignored') + (l.length ? `<table class="rec"><thead><tr><th>披露日</th><th>标题</th><th></th></tr></thead><tbody>${l.map(a => `<tr><td class="num dim">${esc(a.公告披露日)}</td><td>${open('公告', a.唯一编号, esc(short(a.标题)))}</td><td class="r"><button class="link" data-unignore="${a.唯一编号}">放回公告库</button></td></tr>`).join('')}</tbody></table>` : '<p class="quiet">没有忽略过公告。</p>'); };
 
 /* ---------- 节点日历 ---------- */
 const calTabs = on => tabs([['calendar', '节点'], ['history', '往年披露日期']], on);
@@ -106,7 +92,7 @@ function todos() {
 /* ---------- 公司 ---------- */
 // 一组资料：几份资料用上面的标签切换；只有一份时直接显示。lead 是排在最前面的内容（例如财务数据表）
 const brief = d => d.短名 || d.标题.slice(0, 8);
-const docBody = d => `<div class="dochead"><h2>${esc(d.标题)}</h2><span class="num"><span class="quiet">核验 ${esc(d.最后核验日)}</span>　${editBtn('文档', d.唯一编号)}</span></div><div class="doc">${markdown(d.正文)}</div>`;
+const docBody = d => !READONLY && d.唯一编号 === 'D-12' ? lettersHTML() : `<div class="dochead"><h2>${esc(d.标题)}</h2><span class="num"><span class="quiet">核验 ${esc(d.最后核验日)}</span>　${editBtn('文档', d.唯一编号)}</span></div><div class="doc">${markdown(d.正文)}</div>`;
 function docs(g, id, lead) {
   const l = D.文档.filter(d => d.分组 === g), d = l.find(x => x.唯一编号 === id) || (lead ? null : l[0]);
   if (!l.length && !lead) return '<p class="quiet">这一部分还没有资料，点右上角新增。</p>';
@@ -140,7 +126,7 @@ function finance(id) {
     const r = l.filter(x => (x.分类 || '主要指标') === c), ps = uniq(r.map(x => x.报告期)).sort();
     return `<section><div class="sec"><h2>${esc(c)}</h2></div><div class="wide"><table><thead><tr><th>指标</th><th>单位</th>${ps.map(p => `<th class="r">${esc(p.replace(/年1—/, ' 年 1—').replace('年度', ''))}</th>`).join('')}</tr></thead><tbody>${uniq(r.map(x => x.指标 + '|' + x.单位)).map(k => { const [n, u] = k.split('|'); return `<tr><td>${esc(n)}</td><td class="num dim">${u === '元' ? '亿元' : esc(u)}</td>${ps.map(p => { const x = r.find(y => y.指标 === n && y.单位 === u && y.报告期 === p); return `<td class="r num">${x ? `<a class="open num" href="#${x.唯一编号}" data-open="财务数据" data-id="${x.唯一编号}" ${tipAttr(`${x.数值} ${x.单位}`, [x.口径, x.是否追溯调整 && `追溯调整：${x.是否追溯调整}`, x.说明].filter(Boolean).join('。'))}>${esc(shown(x))}</a>` : ''}</td>`; }).join('')}</tr>`; }).join('')}</tbody></table></div></section>`;
   }).join('');
-  return docs('财务与监管', id, l.length ? { title: '财务数据', hash: 'finance', html } : null);
+  return docs('财务与监管', tableOf(id || '') === '监管记录' ? 'D-12' : id, l.length ? { title: '财务数据', hash: 'finance', html } : null);
 }
 const CHAIN = { 上市公司: '控制链', 控股股东: '控制链', 实际控制人: '控制链' };
 function entities() {
@@ -150,7 +136,7 @@ function entities() {
 const bonds = id => `<div class="wide"><table class="cards"><thead><tr><th style="width:20%">债券</th><th style="width:16%">金额</th><th style="width:11%">票面利率</th><th style="width:12%">到期日</th><th>付息兑付</th><th style="width:17%">原文</th></tr></thead><tbody>${uniq(D.债券.map(b => b.归属)).map(g => `<tr class="month"><td colspan="6">${esc(g)}发行</td></tr>` + D.债券.filter(b => b.归属 === g).map(b => `<tr id="${b.唯一编号}"><td>${open('债券', b.唯一编号, esc(b.债券简称))}<span class="sub">${esc([b.代码, b.类型.replace(/（.*/, '')].filter(Boolean).join('，'))}</span>${trust(b)}</td><td class="m">${esc(b.余额或发行额)}</td><td class="num m">${esc(b.票面利率) || '<span class="dim">待补</span>'}</td><td class="num m">${esc(b.到期日)}</td><td>${esc(b.付息兑付节点)}<span class="sub">${esc(b.说明)}</span></td><td class="m">${src(b)}</td></tr>`).join('')).join('')}</tbody></table></div>${D.文档.some(d => d.分组 === '债券') ? `<section>${docs('债券', id)}</section>` : ''}`;
 
 /* ---------- 合规指引 ---------- */
-const gTabs = on => tabs([['laws', '法规目录'], ['guides', '按场景'], ['amounts', '参考金额'], ['rules', '条文要点'], ['news', '监管动态']], on);
+const gTabs = on => tabs([['laws', '法规目录'], ['guides', '按场景'], ['amounts', '参考金额'], ['rules', '条文要点']], on);
 // 法规目录：按效力从高到低排。核验程度单独一列，没看过原文的一眼能分出来
 function laws() {
   const f = F('law'), ws = split(f.kw || ''), l = D.法规.filter(x => (!f.lv || x.层级 === f.lv) && (!f.st || x.效力状态 === f.st) && (!f.trust || x.核验程度 === f.trust) && (!f.kind || x.关联公告类型.includes(f.kind)) && has(x, ws, ['名称', '文号', '高频条款', '关键词', '关联公告类型']));
@@ -192,7 +178,7 @@ const stalePage = () => { const l = stale(); return l.length ? `<p class="quiet"
 function search() {
   const ws = split(q.value);
   if (!ws.length) return '<p class="quiet">在上方输入关键词，例如“质押”“担保”。多个词用空格隔开。</p>';
-  const order = ['重大事项', '公告', '日历节点', '存量义务', '待办', '时间线', '历史沿革', '公司概况', '主体', '债券', '财务数据', '文档', '合规指引', '法规', '规则条文', '节奏', '参考标准', '自测题', '待核实', '往年披露'];
+  const order = ['重大事项', '公告', ...(READONLY ? [] : ['舆情', '案例', '模板', '监管记录']), '日历节点', '存量义务', '待办', '时间线', '历史沿革', '公司概况', '主体', '债券', '财务数据', '文档', '合规指引', '法规', '规则条文', '节奏', '参考标准', '自测题', '待核实', '往年披露'];
   const skip = ['唯一编号', '更新时间', '删除时间', '原文链接', '摘录', '关联记录', '自动收录', '短名', '核验程度', '最后核验日', '收录状态', '来源', '其他来源', '排序'];
   const hits = order.flatMap(t => D[t].filter(r => r.收录状态 !== '已忽略').map(r => {
     const title = t === '公告' ? short(r.标题) : nameOf(t, r), rest = Object.entries(r).filter(([k, v]) => !skip.includes(k) && k !== SCHEMA.表[t].标题字段 && v && v.length).map(([k, v]) => k === '所属事项' ? [v].flat().map(i => rec('重大事项', i)?.简称).join('，') : k === '前序公告' ? '' : String(v)).filter(Boolean).join('，').replace(/\n/g, ' ');
@@ -202,7 +188,7 @@ function search() {
   }).filter(Boolean));
   const date = r => r.公告披露日 || r.节点日期 || r.最新进展披露日 || r.到期日 || r.日期 || r.截止日 || '';
   const n = hits.length;
-  return `<p class="quiet" role="status" id="n" style="margin-bottom:16px">${n ? `“${esc(q.value.trim())}”共 ${n} 条${n > 200 ? '，只显示前 200 条' : ''}` : `没有找到“${esc(q.value.trim())}”，可以换个说法或减少关键词。`}</p>${hits.slice(0, 200).map(([t, r, a, b]) => `<div class="found"><span class="quiet">${t}</span><div>${['重大事项', '历史沿革', '文档', '合规指引'].includes(t) ? `<a href="#${r.唯一编号}">${hl(a, ws)}</a>` : open(t, r.唯一编号, hl(a, ws))}<p>${hl(b, ws)}</p></div><span class="num quiet">${esc(date(r))}</span></div>`).join('')}${READONLY ? '' : `<p class="quiet" style="margin-top:18px">这里只搜公开资料。<a class="src" href="#log?kw=${encodeURIComponent(q.value.trim())}">到工作日志里找“${esc(q.value.trim())}”</a></p>`}`;
+  return `<p class="quiet" role="status" id="n" style="margin-bottom:16px">${n ? `“${esc(q.value.trim())}”共 ${n} 条${n > 200 ? '，只显示前 200 条' : ''}` : `没有找到“${esc(q.value.trim())}”，可以换个说法或减少关键词。`}</p>${hits.slice(0, 200).map(([t, r, a, b]) => `<div class="found"><span class="quiet">${t}</span><div>${['重大事项', '历史沿革', '文档', '合规指引', '模板'].includes(t) ? `<a href="#${r.唯一编号}">${hl(a, ws)}</a>` : open(t, r.唯一编号, hl(a, ws))}<p>${hl(b, ws)}</p></div><span class="num quiet">${esc(date(r))}</span></div>`).join('')}${READONLY ? '' : `<p class="quiet" style="margin-top:18px">工作日志不在这里搜。<a class="src" href="#log?kw=${encodeURIComponent(q.value.trim())}">到工作日志里找“${esc(q.value.trim())}”</a></p>`}`;
 }
 
 /* ---------- 数据维护 ---------- */
@@ -214,7 +200,7 @@ function upkeep() {
     ? { 公告: t(W.公告), 行情: t(W.行情), 质押: t(W.质押), 其他: '跟电脑版一起更新' }
     : { 公告: an.成功 === false ? `<span class="bad">${t(an.时间)} 没有成功</span>` : t(an.时间), 行情: q1.成功 === false ? `<span class="bad">${t(q1.上次尝试)} 没有成功</span>` : t(q1.时间) };
   const c = k => ck.没成功?.[k] ? `<span class="bad">${esc(ck.没成功[k])}</span>` : t(ck.各项?.[k]);
-  const snap = INFO.快照 ? '跟 Claude 重新发布时一起更新' : '';
+  const AI_ = INFO.有密钥 ? 'AI 和程序' : '程序', snap = INFO.快照 ? '跟 Claude 重新发布时一起更新' : '';
   const L = READONLY ? [
     ['公司公告', '巨潮资讯网', snap || '每天晚上看两次，工作日收盘后再看三次', '新公告自动列出，标“自动收录，未核对”；核对后的编号、类别和效力从电脑版更新', when.公告],
     ['股价和指数', '上海证券交易所、东方财富', snap || '工作日收盘后', '全自动，两个来源的收盘价互相核对', when.行情],
@@ -223,20 +209,24 @@ function upkeep() {
     ['重大事项、存量义务、节点', '公告原文', '有新进展时', '在电脑版确认后更新', when.其他],
     ['历史沿革、股权治理、核心问题', '公告和年报', '有变化时', '人工维护', when.其他]
   ] : [
-    ['公司公告', '巨潮资讯网，失败时用东方财富', `打开时，之后每 ${esc(SET.拉取间隔小时)} 小时`, '自动收进“待确认”，你核对后收录', when.公告],
-    ['公告里的金额和日期', '公告原文', '收到新公告时', '自动摘出原句和页码，你点了才进时间线和日历', '随公告'],
-    ['股价和指数', '上海证券交易所、东方财富、腾讯证券', '工作日收盘后一次', '全自动，不取盘中价格', when.行情],
-    ['同行公告、监管动态', '巨潮资讯网、上交所官网', '每天一次', '全自动，只存标题、日期和原文链接', Object.keys(NEWS.没成功 || {}).length ? '<span class="bad">有的没成功</span>' : t(NEWS.时间)],
-    ['财务数据', '巨潮资讯网', '每天看一次有没有新的报告期', '自动取 13 项主要数字放进“待确认”；其余项目从报告里补', c('财务数据')],
-    ['合规参考金额的基数', '年报', '新年报披露后', '总资产、营业收入、净利润自动提建议；归母净资产和主营业务收入手工填', c('财务数据')],
-    ['股份质押', '公告，用巨潮的质押登记核对', '每天一次', '登记里有而没收到公告的会提醒；数量和比例你核对后改', c('质押登记')],
-    ['对外担保', '担保公告', '收到新公告时', '自动摘出总额和占比，你核对后改；没有可靠的公开数据表可以自动取', '随公告'],
-    ['节点日历', '上市规则和回购指引', '每天一次', '按规则推算未来半年的法定日期，缺的放进“待确认”', c('日历节点')],
-    ['存量义务', '公告原文', `到期前 ${esc(SET.提醒提前天数)} 天`, '自动加一条待办，状态由你改', t(ck.时间)],
-    ['历史沿革、股权治理、核心问题', '公告和年报', '有变化时', '人工维护，超过核验期会提醒', '']
+    ['公司公告', AI_, '巨潮资讯网，失败时用东方财富', `打开时，之后每 ${esc(SET.拉取间隔小时)} 小时`, '直接收进公告库，读出编号，归到事项；有密钥时 AI 再读全文，写摘要和要点', when.公告],
+    ['重大事项、时间线', AI_, '公告原文', '来了新公告就更新', '先按上市规则的类型、再按金额标准立事项或挂到已有的；进展和状态直接更新，关键数字等你确认', '随公告'],
+    ['节点日历', AI_, '公告原文、上市规则和回购指引', '每天一次', '公告里写的日期、按规则推算的法定日期，都等你确认；公告出来了，节点自动标成已完成', c('日历节点')],
+    ['存量义务、债券', AI_, '公告原文，质押用巨潮登记核对', '来了新公告就更新', '到期、解除、履行完毕直接改状态；金额和日期等你确认；到期前自动加待办', c('质押登记')],
+    ['财务数据、参考基数', AI_, '定期报告、巨潮资讯网', '每天看有没有新报告期', '程序取 13 项主要数字，AI 从报告里补其余的，都等你确认', c('财务数据')],
+    ['公司资料、历史沿革、关联主体', AI_, '公告和定期报告', '来了新公告就看', '文字直接改，能撤回；数字等你确认', '随公告'],
+    ['舆情', AI_, '新浪财经个股新闻，e 互动要自己看', '跟公告一起更新', '自动收标题和链接；AI 写概括、判断轻重、和公告核对', t(js('舆情状态').时间)],
+    ['信息简报、待办', AI_, '上面这些', '四个固定时间', '到点自动写，要动手的加进待办', t([...D.简报].map(x => x.做好时间).sort().at(-1))],
+    ['监管案例库、法规', AI_, '上交所官网', '每周五的周报里', '有新案例就加进来；规则有变化时提建议', t(briefs('周报')[0]?.做好时间)],
+    ['监管动态、同行公告', '程序', '上交所官网、巨潮资讯网', '每天一次', '只存标题、日期和原文链接', Object.keys(NEWS.没成功 || {}).length ? '<span class="bad">有的没成功</span>' : t(NEWS.时间)],
+    ['股价和指数', '程序', '上海证券交易所、东方财富、腾讯证券', '工作日收盘后一次', '不取盘中价格', when.行情],
+    ['台账', '程序', '公告、存量义务、工作日志', '随时', '公开的自动归进来，内部的从工作日志来', ''],
+    ['工作日志、个人库、备注', '你', '你自己写、自己传', '', '只存在这台电脑，AI 看不到', ''],
+    ['模板、自测题、工作节奏', '你', '', '', '随新版一起更新；你改过的不会被覆盖', '']
   ];
   const fail = [...(W.没有成功 || []), an.成功 === false && `公告：${an.说明}`, q1.成功 === false && `行情：${q1.说明}`, ...Object.entries(NEWS.没成功 || {}).map(([k, v]) => `${k}：${v}`), ...Object.entries(ck.没成功 || {}).map(([k, v]) => `${k}：${v}`)].filter(Boolean);
-  return `${snap ? `<p class="quiet" style="margin-bottom:16px">这一份是 ${esc(INFO.快照)} 的快照，自己不会更新。每天自动更新的是公开网页和电脑版。</p>` : ''}${fail.length ? `<div class="warn">${fail.map(esc).join('<br>')}。已有数据照常使用，下次会自动再试。</div>` : ''}<div class="wide"><table class="cards"><thead><tr><th style="width:17%">数据</th><th style="width:21%">来源</th><th style="width:20%">多久看一次</th><th>自动到哪一步</th><th style="width:13%">上次更新</th></tr></thead><tbody>${L.map(r => `<tr><td><b>${r[0]}</b></td><td class="m">${r[1]}</td><td class="m">${r[2]}</td><td>${r[3]}</td><td class="num m">${r[4]}</td></tr>`).join('')}</tbody></table></div>
+  return `${snap ? `<p class="quiet" style="margin-bottom:16px">这一份是 ${esc(INFO.快照)} 的快照，自己不会更新。每天自动更新的是公开网页和电脑版。</p>` : ''}${fail.length ? `<div class="warn">${fail.map(esc).join('<br>')}。已有数据照常使用，下次会自动再试。</div>` : ''}<div class="wide"><table class="cards"><thead><tr><th style="width:15%">数据</th>${READONLY ? '' : '<th style="width:12%">谁更新</th>'}<th style="width:19%">来源</th><th style="width:16%">多久看一次</th><th>自动到哪一步</th><th style="width:12%">上次更新</th></tr></thead><tbody>${L.map(r => `<tr><td><b>${r[0]}</b></td>${r.slice(1, -2).map(v => `<td class="m">${v}</td>`).join('')}<td>${r.at(-2)}</td><td class="num m">${r.at(-1)}</td></tr>`).join('')}</tbody></table></div>
+  ${READONLY ? '' : `<p class="quiet" style="margin-top:12px">你自己写过、改过的地方，AI 和程序都不会动，只会放进<a class="src" href="#confirm">等你确认</a>提个建议。${INFO.有密钥 ? '' : '现在还没有填 AI 密钥，前九类都由程序按规则做；填了以后由 AI 接手。'}</p>`}
   <div class="btns edit"><button data-act="fetch">更新公告</button><button data-act="fetch-quotes">更新行情</button><button data-act="watch">检查财务、质押和日历</button><button data-act="news">更新同行公告和监管动态</button></div>
-  <section><div class="sec"><h2>三种日期</h2></div><dl class="facts"><div><dt>更新时间</dt><dd>程序去网站取数的时间，显示在这一页和左下角。</dd></div><div><dt>披露日</dt><dd>公告上写的日期。公司晚上提交的公告，披露日往往写第二天，所以会比更新时间晚一天。</dd></div><div><dt>核验日</dt><dd>对照公告原文核对这条记录的日期，写在每条记录里。</dd></div></dl></section>`;
+  <section><div class="sec"><h2>三种日期</h2></div><dl class="facts"><div><dt>更新时间</dt><dd>程序去网站取数的时间，显示在这一页。</dd></div><div><dt>披露日</dt><dd>公告上写的日期。公司晚上提交的公告，披露日往往写第二天，所以会比更新时间晚一天。</dd></div><div><dt>核验日</dt><dd>对照公告原文核对这条记录的日期，写在每条记录里。</dd></div></dl></section>`;
 }

@@ -1,5 +1,5 @@
 'use strict';
-// brief.js：信息简报和监管动态。用程序把已经收进来的公开信息按日期归在一起，不用 AI，也不含工作日志。
+// brief.js：监管动态页；公开网页上的信息简报（程序按日期归在一起，不用 AI）。电脑版的简报在 desk.js。
 
 const LV = t => /立案|处罚|警示|问询|监管函|重大诉讼|诉讼|仲裁|冻结|退市|异常波动|停牌|复牌|控制权|重大资产|重组|业绩预告|预亏|更正|终止|违规/.test(t) ? '高' : /回购|减持|增持|担保|质押|关联交易|分红|利润分配|权益分派|年度报告|季度报告|募集资金|激励|债券|融资券|收购|投资/.test(t) ? '中' : '低';
 const lvPill = v => pill(v, v === '高' ? 'stop' : v === '中' ? 'go' : '');
@@ -33,11 +33,10 @@ function digest(k, d) {
 function briefing() {
   const f = F('brief'), k = BK[f.k] ? f.k : '晨报', d = isDate(f.d) ? f.d : iso(now()), g = digest(k, d), go = x => `#brief?k=${encodeURIComponent(k)}&d=${x}`;
   const [p, n] = k === '月报' ? [addMonth(d, -1) + '-01', addMonth(d, 1) + '-01'] : k === '周报' ? [addDay(d, -7), addDay(d, 7)] : [stepTrade(d, -1), stepTrade(d, 1)];
-  const li = x => `<li><span class="num dim">${md(x.date)}</span><span>${x.t ? open(x.t, x.id, esc(x.text)) : x.url ? out(x.url, esc(x.text), 'open') : `<a class="open" href="${x.href || '#brief'}">${esc(x.text)}</a>`}${x.tag ? ` <span class="sub">${esc(x.tag)}</span>` : ''}</span><span class="r">${x.lv ? lvPill(x.lv) : ''}${x.url && x.t ? out(x.url, '原文') : ''}${READONLY ? '' : `<button class="link" data-keep="${esc(JSON.stringify({ 标题: x.text, 来源: x.url || '', 影响级别: x.lv || '' }))}">记进日志</button>`}</span></li>`;
-  return `<div class="tabs">${Object.keys(BK).map(t => `<a href="#brief?k=${encodeURIComponent(t)}"${t === k ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</div><div class="lead2"><div class="step"><a href="${go(p)}" aria-label="前一份">${ic('next')}</a><b>${g.段}</b><a href="${go(n)}" aria-label="后一份">${ic('next')}</a>${d === iso(now()) ? '' : `<a class="src" href="#brief?k=${encodeURIComponent(k)}">回到今天</a>`}</div><div class="btns"><button data-copy="brief">复制文字</button>${READONLY ? '' : '<button data-word="brief">导出 Word</button>'}</div></div>
+  const li = x => `<li><span class="num dim">${md(x.date)}</span><span>${x.t ? open(x.t, x.id, esc(x.text)) : x.url ? out(x.url, esc(x.text), 'open') : `<a class="open" href="${x.href || '#brief'}">${esc(x.text)}</a>`}${x.tag ? ` <span class="sub">${esc(x.tag)}</span>` : ''}</span><span class="r">${x.lv ? lvPill(x.lv) : ''}${x.url && x.t ? out(x.url, '原文') : ''}</span></li>`;
+  return `<div class="tabs">${Object.keys(BK).map(t => `<a href="#brief?k=${encodeURIComponent(t)}"${t === k ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</div><div class="lead2"><div class="step"><a href="${go(p)}" aria-label="前一份">${ic('next')}</a><b>${g.段}</b><a href="${go(n)}" aria-label="后一份">${ic('next')}</a>${d === iso(now()) ? '' : `<a class="src" href="#brief?k=${encodeURIComponent(k)}">回到今天</a>`}</div><div class="btns"><button data-copy="brief">复制文字</button></div></div>
   ${g.S.map(s => `<section class="bs"><div class="sec"><h2>${s.name}</h2>${s.note ? `<span class="quiet">${s.note}</span>` : ''}</div>${s.items.length ? `<ul class="rows">${s.items.map(li).join('')}</ul>` : `<p class="quiet">${s.none}</p>`}</section>`).join('')}
-  <section class="bs"><div class="sec"><h2>舆情和 e 互动</h2></div><p class="quiet">这两样没有能放心自动取数的公开来源，要自己去看：${out('https://sns.sseinfo.com/', '上证 e 互动')}。${READONLY ? '' : `看到要跟进的，<button class="link" data-keep='${esc(JSON.stringify({ 标题: '', 类型: '舆情', 台账: '舆情' }))}'>记一条舆情</button>。`}</p></section>
-  <p class="quiet" style="margin-top:28px">高、中、低是程序按标题里的字判断的，只用来排先后。同行名单${READONLY ? '在电脑版设置' : '在<a class="src" href="#settings-source">设置</a>里改'}。</p>`;
+  <p class="quiet" style="margin-top:28px">高、中、低是程序按标题里的字判断的，只用来排先后。同行名单在电脑版设置。</p>`;
 }
 // 复制和导出都用同一份内容：[{类, 文}]
 function briefDoc() {
@@ -53,7 +52,7 @@ main.addEventListener('click', async e => { const b = e.target.closest('[data-co
 function newsPage() {
   const f = F('news'), A = [...(NEWS.监管 || []).map(x => ({ ...x, 来自: '上交所' })), ...(NEWS.同行 || []).map(x => ({ ...x, 来自: '同行' }))].sort((a, b) => b.日期.localeCompare(a.日期)), ws = split(f.kw || '');
   const l = A.filter(x => (!f.from || x.来自 === f.from) && (!f.kind || x.栏目 === f.kind) && has(x, ws, ['标题', '栏目'])), fail = Object.entries(NEWS.没成功 || {});
-  return gTabs('news') + (fail.length ? `<div class="warn">${fail.map(([k, v]) => esc(`${k}没有更新：${v}`)).join('<br>')}。已有的照常能看。</div>` : '') + bar('news', kwBox('news', '标题或公司'), `${sel('news', 'from', '上交所和同行', ['上交所', '同行'])}${sel('news', 'kind', '全部栏目', uniq(A.filter(x => !f.from || x.来自 === f.from).map(x => x.栏目)))}`, `${l.length} 条`)
+  return (fail.length ? `<div class="warn">${fail.map(([k, v]) => esc(`${k}没有更新：${v}`)).join('<br>')}。已有的照常能看。</div>` : '') + bar('news', kwBox('news', '标题或公司'), `${sel('news', 'from', '上交所和同行', ['上交所', '同行'])}${sel('news', 'kind', '全部栏目', uniq(A.filter(x => !f.from || x.来自 === f.from).map(x => x.栏目)))}`, `${l.length} 条`)
     + (l.length ? `<ul class="rows">${l.slice(0, 150).map(x => `<li><span class="num dim">${x.日期.slice(5)}</span><span>${out(x.原文链接, hl(x.标题, ws), 'open')}</span><span class="r">${esc(x.栏目)}</span></li>`).join('')}</ul>${l.length > 150 ? '<p class="quiet" style="margin-top:12px">只列最近 150 条，可以用关键词找更早的。</p>' : ''}` : '<p class="quiet">没有符合条件的。</p>')
-    + `<p class="quiet" style="margin-top:20px">${NEWS.时间 ? `更新于 ${esc(NEWS.时间.slice(0, 16))}。` : ''}问询函和纪律处分的清单页要在上交所网站上查：${out('https://www.sse.com.cn/regulation/supervision/inquiries/', '监管问询')}、${out('https://www.sse.com.cn/regulation/supervision/measures/', '监管措施')}。</p>${READONLY ? '' : '<p class="btns"><button data-act="news">现在更新</button></p>'}`;
+    + `<p class="quiet" style="margin-top:20px">${NEWS.时间 ? `更新于 ${esc(NEWS.时间.slice(0, 16))}。` : ''}全市场的问询函和纪律处分在上交所网站上查：${out('https://www.sse.com.cn/regulation/supervision/inquiries/', '监管问询')}、${out('https://www.sse.com.cn/regulation/supervision/measures/', '监管措施')}。公司自己收到的，在<a class="src" href="#D-12">监管记录</a>里。</p>${READONLY ? '' : '<p class="btns"><button data-act="news">现在更新</button></p>'}`;
 }

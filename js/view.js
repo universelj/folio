@@ -3,7 +3,7 @@
 
 const EXTRA = {}; // 有的表在内容下面还要多列一块，例如工作日志的文件
 function viewHTML(t, id) {
-  const r = rec(t, id), S = SCHEMA.表[t], skip = ['收录状态', '排序', '摘录', '关联记录', '改动', '指纹', S.标题字段];
+  const r = rec(t, id), S = SCHEMA.表[t], skip = ['收录状态', '排序', '摘录', '关联记录', '改动', '指纹', '要点', '内容', S.标题字段];
   const show = (k, f) => {
     const v = r[k]; if (!v || !v.length || skip.includes(k)) return '';
     if (f.型 === '网址' || k === '补充来源') return lines(v).map(u => out(u, esc(u.length > 70 ? u.slice(0, 67) + '…' : u))).join('<br>');

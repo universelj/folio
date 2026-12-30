@@ -19,7 +19,8 @@ async function api(path, data) {
 async function load() {
   if (!SCHEMA.表) SCHEMA = await (await fetch('schema.json', { cache: 'no-cache' })).json();
   const j = await api('data');
-  D = j.表; SET = j.设置; INFO = j; await loadQuotes();
+  D = { ...Object.fromEntries(Object.entries(D).filter(([t]) => !(t in j.表))), ...j.表 }; SET = j.设置; // 只在本机的那几张表另外取，取回来之前先留着旧的
+  INFO = { ...j, 任务: INFO.任务 }; await loadQuotes();
   try { NEWS = j.动态 || JSON.parse(SET.动态 || '{}'); } catch { NEWS = {}; }
   D.公告.sort((a, b) => b.公告披露日.localeCompare(a.公告披露日) || b.唯一编号.localeCompare(a.唯一编号));
   D.日历节点.sort((a, b) => dated(a.节点日期).localeCompare(dated(b.节点日期)));
@@ -95,12 +96,14 @@ const nameOf = (t, r) => r ? r[SCHEMA.表[t].标题字段] : '';
 const live = m => !['已完成', '已终止'].includes(m.状态);
 const pending = () => D.公告.filter(a => a.收录状态 === '待确认');
 const kept = () => D.公告.filter(a => a.收录状态 === '已确认');
-// 在途的记录，太久没有核验就提醒
+// 要人看一眼的在途记录：日期过了还没办完，或者公告好几天没更新成功、记录又很久没核过。
+// 公告更新正常时，有新进展会自动改，没有新公告就是没有变化，不用一条条重核
 function stale() {
-  const max = +SET.核验过期天数 || 30, old = r => isDate(r.最后核验日) && -daysTo(r.最后核验日) > max;
+  let fresh = false; try { fresh = -daysTo(JSON.parse(SET.拉取状态).上次成功.slice(0, 10)) <= 7; } catch { /* 还没更新过 */ }
+  const max = +SET.核验过期天数 || 30, old = r => !fresh && isDate(r.最后核验日) && -daysTo(r.最后核验日) > max;
   return [
     ...D.重大事项.filter(m => live(m) && old(m)).map(r => ['重大事项', r]),
-    ...D.存量义务.filter(o => ['履行中', '待核实'].includes(o.状态) && (old(o) || isDate(o.下一核查日) && daysTo(o.下一核查日) < 0)).map(r => ['存量义务', r]),
+    ...D.存量义务.filter(o => ['履行中', '待核实'].includes(o.状态) && (old(o) || isDate(o.到期日) && daysTo(o.到期日) < 0 || !fresh && isDate(o.下一核查日) && daysTo(o.下一核查日) < 0)).map(r => ['存量义务', r]),
     ...D.日历节点.filter(c => ['未开始', '进行中'].includes(c.状态) && (old(c) || isDate(c.节点日期) && daysTo(c.节点日期) < 0)).map(r => ['日历节点', r])
   ];
 }

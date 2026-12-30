@@ -4,8 +4,6 @@
 READONLY = true;
 document.body.classList.add('ro');
 const LABEL = {}, ACT = {}, drawer = $('drawer');
-const blankPage = () => '';
-const settings = blankPage, setSource = blankPage, setAI = blankPage, setIO = blankPage, setTrash = blankPage, setLog = blankPage, logPage = blankPage, logSum = blankPage, logFiles = blankPage, logTrash = blankPage, ledger = blankPage, mine = blankPage;
 const quick = async () => {}, revert = quick, previewImport = quick, editDrawer = quick, addTodo = quick, pickAll = quick, shut = () => drawer.close(), tryShut = shut;
 
 const file = async f => { const r = await fetch(`data/${f}.json`, { cache: 'no-cache' }); if (!r.ok) throw Error('数据没有读到，请刷新再试'); return r.json(); };
@@ -17,7 +15,8 @@ api = async path => {
   // 每天自动收录的新公告单独放一个文件；电脑版核对过的以电脑版为准
   const [add, watch, news] = await Promise.all([some('new'), some('watch'), some('news')]), has = new Set(表.公告.map(a => a.原文链接));
   表.公告.push(...(add || []).filter(a => !has.has(a.原文链接)));
-  $('foot').textContent = m.声明; NAME = m.名称; for (const g of ['仅本机', '系统']) { const i = NAV.findIndex(x => x[0] === g); if (i >= 0) NAV.splice(i, 1).forEach(([, l]) => l.forEach(([h]) => Object.keys(VIEW).forEach(v => { if (v === h || v.startsWith(h + '-')) delete VIEW[v]; }))); }
+  $('foot').textContent = m.声明; NAME = m.名称;
+  for (const t of ['待确认更新', '简报', '舆情', '案例', '模板', '监管记录', '公告读记', '分类规则']) 表[t] ||= []; // 这些只在电脑版里有
   return { 表, 设置: m.设置, 备份: [], 监测: watch || {}, 动态: news || {}, 数据截至: m.数据截至, 快照: m.快照 };
 };
 const openDrawer = view1;
