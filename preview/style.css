@@ -29,7 +29,7 @@ svg{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .ic{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.4;display:block}
 
 /* ---------- 顶部功能栏 ---------- */
-.top{grid-column:1/-1;position:sticky;top:0;z-index:5;height:60px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 28px 0 20px}
+.topbar{grid-column:1/-1;position:sticky;top:0;z-index:5;height:60px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 28px 0 20px}
 .corp{display:flex;align-items:center;white-space:nowrap;width:188px;flex:none}
 .corp i{width:22px;height:22px;border-radius:7px;background:linear-gradient(#fff,#fff) 6px 6px/10px 1.5px no-repeat,linear-gradient(#fff,#fff) 6px 10px/7px 1.5px no-repeat,linear-gradient(#fff,#fff) 6px 14px/9px 1.5px no-repeat,var(--tan);margin-right:9px;flex:none}
 .corp b{font-size:16px;letter-spacing:.02em}
@@ -428,7 +428,7 @@ dialog::backdrop{background:rgba(49,49,49,.25)}
 @media(max-width:760px){
  html{scroll-padding-top:150px}
  body,body.solo{display:block}
- .top{height:auto;flex-wrap:wrap;padding:0 16px;gap:0 12px;border-bottom:0}
+ .topbar{height:auto;flex-wrap:wrap;padding:0 16px;gap:0 12px;border-bottom:0}
  .corp{height:52px;width:auto}.corp span{display:none}
  #form{flex:1;width:auto;margin:0}input,select{height:38px;font-size:16px}#form input{height:36px}#form .ic{top:9px}#add{height:36px}
  #groups{order:3;flex:0 0 calc(100% + 32px);margin-inline:-16px;padding:0 6px;height:42px;border-bottom:1px solid var(--line);gap:0}
@@ -476,4 +476,4 @@ dialog::backdrop{background:rgba(49,49,49,.25)}
  #drawer{inset:auto 0 0 0;width:100%;max-height:88dvh;border-radius:18px 18px 0 0}
  #say{bottom:24px;white-space:nowrap}
 }
-@media print{.side,.top,#add,.runs,.filters,.btns,.tabs{display:none!important}body{display:block}}
+@media print{.side,.topbar,#add,.runs,.filters,.btns,.tabs{display:none!important}body{display:block}}
