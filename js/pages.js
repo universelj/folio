@@ -150,7 +150,15 @@ function entities() {
 const bonds = id => `<div class="wide"><table class="cards"><thead><tr><th style="width:20%">债券</th><th style="width:16%">金额</th><th style="width:11%">票面利率</th><th style="width:12%">到期日</th><th>付息兑付</th><th style="width:17%">原文</th></tr></thead><tbody>${uniq(D.债券.map(b => b.归属)).map(g => `<tr class="month"><td colspan="6">${esc(g)}发行</td></tr>` + D.债券.filter(b => b.归属 === g).map(b => `<tr id="${b.唯一编号}"><td>${open('债券', b.唯一编号, esc(b.债券简称))}<span class="sub">${esc([b.代码, b.类型.replace(/（.*/, '')].filter(Boolean).join('，'))}</span>${trust(b)}</td><td class="m">${esc(b.余额或发行额)}</td><td class="num m">${esc(b.票面利率) || '<span class="dim">待补</span>'}</td><td class="num m">${esc(b.到期日)}</td><td>${esc(b.付息兑付节点)}<span class="sub">${esc(b.说明)}</span></td><td class="m">${src(b)}</td></tr>`).join('')).join('')}</tbody></table></div>${D.文档.some(d => d.分组 === '债券') ? `<section>${docs('债券', id)}</section>` : ''}`;
 
 /* ---------- 合规指引 ---------- */
-const gTabs = on => tabs([['guides', '按场景'], ['amounts', '参考金额'], ['rules', '规则条文']], on);
+const gTabs = on => tabs([['laws', '法规目录'], ['guides', '按场景'], ['amounts', '参考金额'], ['rules', '条文要点'], ['news', '监管动态']], on);
+// 法规目录：按效力从高到低排。核验程度单独一列，没看过原文的一眼能分出来
+function laws() {
+  const f = F('law'), ws = split(f.kw || ''), l = D.法规.filter(x => (!f.lv || x.层级 === f.lv) && (!f.st || x.效力状态 === f.st) && (!f.trust || x.核验程度 === f.trust) && (!f.kind || x.关联公告类型.includes(f.kind)) && has(x, ws, ['名称', '文号', '高频条款', '关键词', '关联公告类型']));
+  const name = s => s.replace(/^\d+ /, ''), kinds = uniq(D.法规.flatMap(x => x.关联公告类型.split('、')));
+  return gTabs('laws') + bar('law', kwBox('law', '名称、条款或关键词'), `${sel('law', 'lv', '全部层级', uniq(D.法规.map(x => x.层级)).sort().map(v => [v, name(v)]))}${sel('law', 'kind', '全部公告类型', kinds)}${sel('law', 'trust', '全部核验程度', uniq(D.法规.map(x => x.核验程度)))}`, `${l.length} 部`)
+    + (l.length ? `<div class="wide"><table class="cards"><thead><tr><th style="width:31%">名称</th><th>常用条款</th><th style="width:112px">生效日期</th><th style="width:92px">核验程度</th><th style="width:44px">原文</th></tr></thead><tbody>${uniq(l.map(x => x.层级)).sort().map(g => `<tr class="month"><td colspan="5">${esc(name(g))}</td></tr>` + l.filter(x => x.层级 === g).map(x => `<tr id="${x.唯一编号}"><td>${open('法规', x.唯一编号, hl(x.名称, ws))}<span class="sub">${esc(x.文号)}${x.效力状态 === '现行有效' ? '' : `　<span class="bad">${esc(x.效力状态)}</span>`}</span></td><td class="lines">${lines(x.高频条款).slice(0, 4).map(s => hl(s, ws)).join('<br>')}${lines(x.高频条款).length > 4 ? `<span class="sub">还有 ${lines(x.高频条款).length - 4} 条</span>` : ''}</td><td class="num m">${esc(x.生效日期)}</td><td class="m">${x.核验程度 === '已看原文' ? '已看原文' : `<span class="bad">${esc(x.核验程度)}</span>`}</td><td class="m">${x.原文链接 ? out(x.原文链接, '原文') : ''}</td></tr>`).join('')).join('')}</tbody></table></div>` : '<p class="quiet">没有符合条件的。</p>')
+    + '<p class="quiet" style="margin-top:20px">“已看原文”是打开官方网站的原文对过条款；“待核实”是官网这次打不开，或者只对过文号和日期，用之前先看原文。条款是要点，引用时以原文为准。</p>';
+}
 const REVIEW = '<p class="quiet" style="margin-top:20px">这里只帮助判断，不代替结论。条件不足或规则有解释空间的，需人工复核。未公开交易的测算，须在公司许可的环境里完成。</p>';
 function guides(id) {
   const g = rec('合规指引', id);
@@ -184,7 +192,7 @@ const stalePage = () => { const l = stale(); return l.length ? `<p class="quiet"
 function search() {
   const ws = split(q.value);
   if (!ws.length) return '<p class="quiet">在上方输入关键词，例如“质押”“担保”。多个词用空格隔开。</p>';
-  const order = ['重大事项', '公告', '日历节点', '存量义务', '待办', '时间线', '历史沿革', '公司概况', '主体', '债券', '财务数据', '文档', '合规指引', '规则条文', '参考标准', '自测题', '待核实', '往年披露'];
+  const order = ['重大事项', '公告', '日历节点', '存量义务', '待办', '时间线', '历史沿革', '公司概况', '主体', '债券', '财务数据', '文档', '合规指引', '法规', '规则条文', '节奏', '参考标准', '自测题', '待核实', '往年披露'];
   const skip = ['唯一编号', '更新时间', '删除时间', '原文链接', '摘录', '关联记录', '自动收录', '短名', '核验程度', '最后核验日', '收录状态', '来源', '其他来源', '排序'];
   const hits = order.flatMap(t => D[t].filter(r => r.收录状态 !== '已忽略').map(r => {
     const title = t === '公告' ? short(r.标题) : nameOf(t, r), rest = Object.entries(r).filter(([k, v]) => !skip.includes(k) && k !== SCHEMA.表[t].标题字段 && v && v.length).map(([k, v]) => k === '所属事项' ? [v].flat().map(i => rec('重大事项', i)?.简称).join('，') : k === '前序公告' ? '' : String(v)).filter(Boolean).join('，').replace(/\n/g, ' ');
@@ -194,7 +202,7 @@ function search() {
   }).filter(Boolean));
   const date = r => r.公告披露日 || r.节点日期 || r.最新进展披露日 || r.到期日 || r.日期 || r.截止日 || '';
   const n = hits.length;
-  return `<p class="quiet" role="status" id="n" style="margin-bottom:16px">${n ? `“${esc(q.value.trim())}”共 ${n} 条${n > 200 ? '，只显示前 200 条' : ''}` : `没有找到“${esc(q.value.trim())}”，可以换个说法或减少关键词。`}</p>${hits.slice(0, 200).map(([t, r, a, b]) => `<div class="found"><span class="quiet">${t}</span><div>${['重大事项', '历史沿革', '文档', '合规指引'].includes(t) ? `<a href="#${r.唯一编号}">${hl(a, ws)}</a>` : open(t, r.唯一编号, hl(a, ws))}<p>${hl(b, ws)}</p></div><span class="num quiet">${esc(date(r))}</span></div>`).join('')}`;
+  return `<p class="quiet" role="status" id="n" style="margin-bottom:16px">${n ? `“${esc(q.value.trim())}”共 ${n} 条${n > 200 ? '，只显示前 200 条' : ''}` : `没有找到“${esc(q.value.trim())}”，可以换个说法或减少关键词。`}</p>${hits.slice(0, 200).map(([t, r, a, b]) => `<div class="found"><span class="quiet">${t}</span><div>${['重大事项', '历史沿革', '文档', '合规指引'].includes(t) ? `<a href="#${r.唯一编号}">${hl(a, ws)}</a>` : open(t, r.唯一编号, hl(a, ws))}<p>${hl(b, ws)}</p></div><span class="num quiet">${esc(date(r))}</span></div>`).join('')}${READONLY ? '' : `<p class="quiet" style="margin-top:18px">这里只搜公开资料。<a class="src" href="#log?kw=${encodeURIComponent(q.value.trim())}">到工作日志里找“${esc(q.value.trim())}”</a></p>`}`;
 }
 
 /* ---------- 数据维护 ---------- */
@@ -210,6 +218,7 @@ function upkeep() {
   const L = READONLY ? [
     ['公司公告', '巨潮资讯网', snap || '每天晚上看两次，工作日收盘后再看三次', '新公告自动列出，标“自动收录，未核对”；核对后的编号、类别和效力从电脑版更新', when.公告],
     ['股价和指数', '上海证券交易所、东方财富', snap || '工作日收盘后', '全自动，两个来源的收盘价互相核对', when.行情],
+    ['同行公告、监管动态', '巨潮资讯网、上交所官网', snap || '每天晚上', '全自动，只存标题、日期和原文链接', t(NEWS.时间)],
     ['财务数据、参考基数', '定期报告', '新报告披露后', '在电脑版确认后更新', when.其他],
     ['重大事项、存量义务、节点', '公告原文', '有新进展时', '在电脑版确认后更新', when.其他],
     ['历史沿革、股权治理、核心问题', '公告和年报', '有变化时', '人工维护', when.其他]
@@ -217,6 +226,7 @@ function upkeep() {
     ['公司公告', '巨潮资讯网，失败时用东方财富', `打开时，之后每 ${esc(SET.拉取间隔小时)} 小时`, '自动收进“待确认”，你核对后收录', when.公告],
     ['公告里的金额和日期', '公告原文', '收到新公告时', '自动摘出原句和页码，你点了才进时间线和日历', '随公告'],
     ['股价和指数', '上海证券交易所、东方财富、腾讯证券', '工作日收盘后一次', '全自动，不取盘中价格', when.行情],
+    ['同行公告、监管动态', '巨潮资讯网、上交所官网', '每天一次', '全自动，只存标题、日期和原文链接', Object.keys(NEWS.没成功 || {}).length ? '<span class="bad">有的没成功</span>' : t(NEWS.时间)],
     ['财务数据', '巨潮资讯网', '每天看一次有没有新的报告期', '自动取 13 项主要数字放进“待确认”；其余项目从报告里补', c('财务数据')],
     ['合规参考金额的基数', '年报', '新年报披露后', '总资产、营业收入、净利润自动提建议；归母净资产和主营业务收入手工填', c('财务数据')],
     ['股份质押', '公告，用巨潮的质押登记核对', '每天一次', '登记里有而没收到公告的会提醒；数量和比例你核对后改', c('质押登记')],
@@ -225,8 +235,8 @@ function upkeep() {
     ['存量义务', '公告原文', `到期前 ${esc(SET.提醒提前天数)} 天`, '自动加一条待办，状态由你改', t(ck.时间)],
     ['历史沿革、股权治理、核心问题', '公告和年报', '有变化时', '人工维护，超过核验期会提醒', '']
   ];
-  const fail = [...(W.没有成功 || []), an.成功 === false && `公告：${an.说明}`, q1.成功 === false && `行情：${q1.说明}`, ...Object.entries(ck.没成功 || {}).map(([k, v]) => `${k}：${v}`)].filter(Boolean);
+  const fail = [...(W.没有成功 || []), an.成功 === false && `公告：${an.说明}`, q1.成功 === false && `行情：${q1.说明}`, ...Object.entries(NEWS.没成功 || {}).map(([k, v]) => `${k}：${v}`), ...Object.entries(ck.没成功 || {}).map(([k, v]) => `${k}：${v}`)].filter(Boolean);
   return `${snap ? `<p class="quiet" style="margin-bottom:16px">这一份是 ${esc(INFO.快照)} 的快照，自己不会更新。每天自动更新的是公开网页和电脑版。</p>` : ''}${fail.length ? `<div class="warn">${fail.map(esc).join('<br>')}。已有数据照常使用，下次会自动再试。</div>` : ''}<div class="wide"><table class="cards"><thead><tr><th style="width:17%">数据</th><th style="width:21%">来源</th><th style="width:20%">多久看一次</th><th>自动到哪一步</th><th style="width:13%">上次更新</th></tr></thead><tbody>${L.map(r => `<tr><td><b>${r[0]}</b></td><td class="m">${r[1]}</td><td class="m">${r[2]}</td><td>${r[3]}</td><td class="num m">${r[4]}</td></tr>`).join('')}</tbody></table></div>
-  <div class="btns edit"><button data-act="fetch">更新公告</button><button data-act="fetch-quotes">更新行情</button><button data-act="watch">检查财务、质押和日历</button></div>
+  <div class="btns edit"><button data-act="fetch">更新公告</button><button data-act="fetch-quotes">更新行情</button><button data-act="watch">检查财务、质押和日历</button><button data-act="news">更新同行公告和监管动态</button></div>
   <section><div class="sec"><h2>三种日期</h2></div><dl class="facts"><div><dt>更新时间</dt><dd>程序去网站取数的时间，显示在这一页和左下角。</dd></div><div><dt>披露日</dt><dd>公告上写的日期。公司晚上提交的公告，披露日往往写第二天，所以会比更新时间晚一天。</dd></div><div><dt>核验日</dt><dd>对照公告原文核对这条记录的日期，写在每条记录里。</dd></div></dl></section>`;
 }

@@ -1,4 +1,0 @@
-<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><title>检查</title><body aria-hidden="true" inert style="margin:8px;background:#999;display:flex;flex-wrap:wrap;gap:8px"><script>
-const p=new URLSearchParams(location.search),w=+p.get('w')||1280,h=+p.get('h')||900,k=+p.get('k')||.5;
-for(const x of p.get('p').split(',')){const d=document.createElement('div');d.style=`width:${w*k}px;height:${h*k}px;overflow:hidden`;const f=document.createElement('iframe');f.style=`width:${w}px;height:${h}px;border:0;transform:scale(${k});transform-origin:0 0;background:#fff`;f.src=x.startsWith('x/')?x:'./?s='+Date.now()+'#'+x;f.onload=()=>{const y=+p.get('y')||0;if(y)setTimeout(()=>f.contentWindow.scrollTo(0,y),2500)};d.append(f);document.body.append(d)}
-</script>

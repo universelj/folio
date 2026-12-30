@@ -44,8 +44,8 @@ function home() {
   const in30 = nodes.filter(c => daysTo(c.节点日期) <= 30), ann = D.公告.filter(a => a.收录状态 !== '已忽略'), todo = D.待办.filter(w => isOn(w) && w.类型 !== '请教').sort((a, b) => (a.截止日 || '9').localeCompare(b.截止日 || '9'));
   const f = fetchState(), b = lastBackup(), bOld = !b || -daysTo(b.时间.slice(0, 10)) > 1, now_ = VW('home');
   const note = (n, t, h) => n ? `<a class="note-l" href="${h}"><i></i>${n} ${t}</a>` : '';
-  return `${baseExpired() || baseDue() ? `<p class="warn">${baseExpired() ? '合规参考金额的基数已过期，勿使用。' : '年报的预约披露日已到，合规参考金额还在用旧年度的基数，请先看新年报披露没有。'}<a class="src" href="#amounts">查看</a></p>` : ''}${board()}
-  <section><div class="bh"><h2>事务总览</h2>${views('home', [['看板', 'grid'], ['时间轴', 'line']])}<span class="notes">${READONLY ? note(wait, '份新公告待核对', '#announcements?new=1') : note(wait, '项更新等你确认', '#pending')}${note(old, '条记录该核验了', '#stale')}</span></div>${now_ === '时间轴' ? axis() : cols([
+  return `${baseExpired() || baseDue() ? `<p class="warn">${baseExpired() ? '合规参考金额的基数已过期，勿使用。' : '年报的预约披露日已到，合规参考金额还在用旧年度的基数，请先看新年报披露没有。'}<a class="src" href="#amounts">查看</a></p>` : ''}${board()}${READONLY ? '' : todayStrip()}
+  <section><div class="bh"><h2>事务总览</h2>${views('home', [['看板', 'grid'], ['时间轴', 'line']])}<span class="notes">${READONLY ? note(wait, '份新公告待核对', '#announcements?new=1') : note(wait, '项更新等你确认', '#pending')}${note(old, '条记录该核验了', '#stale')}${note((D.日志 || []).filter(x => x.处理状态 === '待办').length, '件日志里的待办', '#log?st=' + encodeURIComponent('待办'))}</span></div>${now_ === '时间轴' ? axis() : cols([
     col({ key: 'h1', icon: 'cal', name: '30 天内的节点', n: in30.length, href: '#calendar?in=30', list: (in30.length ? in30 : nodes).slice(0, 3).map(nodeCard), none: '没有未完成的节点' }),
     col({ key: 'h2', icon: 'duty', name: `${soon} 天内到期的义务`, n: due.length, href: `#duties?due=${soon}`, list: due.slice(0, 3).map(dutyCard), none: `${soon} 天内没有到期的义务` }),
     col({ key: 'h3', icon: 'flag', name: '在途事项', n: going.length, href: '#matters', list: going.slice(0, 3).map(matterCard), none: '没有在途事项' }),

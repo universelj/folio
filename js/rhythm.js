@@ -25,8 +25,9 @@ function turn(r, d) {
 }
 const beats = () => D.节奏.filter(r => r.启用 !== '否').sort((a, b) => a.顺序 - b.顺序);
 const ticked = (id, key) => (D.勾选 || []).find(x => x.清单 === id && x.周期键 === key);
-// 到 d 这一天该出现的事：不算每日的，已经到了出现日、还在本周期里
-const onDay = d => beats().map(r => ({ r, t: turn(r, d) })).filter(x => x.t && x.t.from <= d);
+// 到 d 这一天该出现的事：已经到了出现日、还在本周期里。年度的只在当月出现。
+// 开始用工作台以前就过了期限的不补；公开网页没有勾选，过了期限的也不列
+const onDay = d => beats().map(r => ({ r, t: turn(r, d) })).filter(({ r, t }) => t && t.from <= d && (r.周期 !== '每年' || t.due.slice(0, 7) === d.slice(0, 7)) && (t.due >= (READONLY ? d : SET.开始使用日 || '') || ticked(r.唯一编号, t.key)));
 
 /* ---------- 一条清单 ---------- */
 const goTo = p => { if (!p) return ''; const [h, k] = p.split(':'); return h === 'brief' ? `#brief?k=${encodeURIComponent(k)}` : h === 'log' ? (READONLY ? '' : `#log${k ? `?book=${encodeURIComponent(k)}` : ''}`) : h === 'ledger' && READONLY ? '' : '#' + h; };

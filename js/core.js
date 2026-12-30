@@ -1,7 +1,8 @@
 'use strict';
 // core.js：读取数据、和后台通信、各页面共用的小工具。
 
-let D = {}, SET = {}, INFO = {}, SCHEMA = {}, READONLY = false;
+let D = {}, SET = {}, INFO = {}, SCHEMA = {}, NEWS = {}, READONLY = false;
+const AFTER = []; // 换页以后还要做的事，由各文件自己加
 const $ = id => document.getElementById(id);
 const main = $('main'), q = $('q'), tip = $('tip');
 
@@ -19,6 +20,7 @@ async function load() {
   if (!SCHEMA.表) SCHEMA = await (await fetch('schema.json', { cache: 'no-cache' })).json();
   const j = await api('data');
   D = j.表; SET = j.设置; INFO = j; await loadQuotes();
+  try { NEWS = j.动态 || JSON.parse(SET.动态 || '{}'); } catch { NEWS = {}; }
   D.公告.sort((a, b) => b.公告披露日.localeCompare(a.公告披露日) || b.唯一编号.localeCompare(a.唯一编号));
   D.日历节点.sort((a, b) => dated(a.节点日期).localeCompare(dated(b.节点日期)));
   D.时间线.sort((a, b) => a.日期.localeCompare(b.日期));
@@ -58,6 +60,7 @@ const ICON = {
   sync: 'M16 8.500A6.300 6.300 0 0 0 4.500 7M4 11.500A6.300 6.300 0 0 0 15.500 13M4.200 3.500V7h3.500M15.800 16.500V13h-3.500', gear: 'M10 12.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM10 3v2M10 15v2M3 10h2M15 10h2M5 5l1.500 1.500M13.500 13.500 15 15M15 5l-1.500 1.500M6.500 13.500 5 15',
   day: 'M3.500 11 5.500 4h9l2 7v5.500h-13zM3.500 11h4l1 2h3l1-2h4', corp: 'M4 17V4.500l7-1.500v14M11 8h5v9M2.500 17h15M6.500 7.500h2M6.500 10.500h2M6.500 13.500h2M13.300 11h.1M13.300 14h.1', ref: 'M4 3.500h3.500v13H4zM7.500 3.500H11v13H7.500zM11.800 4.300l3-.8 3 12.200-3 .8z', sys: 'M3.500 6h7M14.500 6h2M12.500 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM3.500 14h2M9.500 14h7M7.500 16a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
   lock: 'M4.500 9h11v7.500h-11zM7 9V6.500a3 3 0 0 1 6 0V9', shield: 'M10 3l6 2v4.500c0 3.700-2.500 6.200-6 7.500-3.500-1.300-6-3.800-6-7.500V5zM7.500 10l1.800 1.800L12.800 8', back: 'M4 7.500h9a3.500 3.500 0 0 1 0 7H7M7 4.500l-3 3 3 3', up: 'M3.500 14.500l4.500-5 3 2.500 5.500-6.500M12.500 5.500h4v4', deal: 'M3.500 6.500h11M11.500 3.500l3 3-3 3M16.500 13.500h-11M8.500 10.500l-3 3 3 3', tag: 'M3.500 3.500h6l7 7-6 6-7-7zM7 7h.1',
+  beat: 'M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM10 6v4.200l2.800 1.800', brief: 'M4 3.500h12v13H4zM7 7h6M7 10h6M7 13h3.500', pen: 'M4 16l.8-3.300L13 4.500l2.500 2.500-8.200 8.200zM11.500 6l2.500 2.500', books: 'M4 4h3v12.500H4zM7 4h3v12.500H7zM11 5l2.800-.8 3 11.600-2.800.8z', me: 'M10 9.500a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 16.500c0-3 2.500-4.800 6-4.800s6 1.800 6 4.800',
   find: 'M9 14.500a5.500 5.500 0 1 0 0-11 5.500 5.500 0 0 0 0 11zM13 13l3.500 3.500', grid: 'M3.500 3.500h5v13h-5zM11.500 3.500h5v8h-5z', list: 'M3.500 5h13M3.500 10h13M3.500 15h13', line: 'M3 10h14M6 7.500v5M11 7.500v5M15 7.500v5', more: 'M3.500 5.500h13M3.500 10h13M3.500 14.500h13', chev: 'M6.500 8 10 11.500 13.500 8', next: 'M8 6l4 4-4 4', fold: 'M10.500 6 6.500 10l4 4M15 6l-4 4 4 4', rise: 'M10 16V4.500M5.500 9 10 4.500 14.500 9', fall: 'M10 4v11.500M5.500 11l4.500 4.500 4.500-4.500'
 };
 const ic = n => `<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="${ICON[n] || ICON.tag}"/></svg>`;
@@ -109,9 +112,9 @@ const baseExpired = () => isDate(SET.基数过期日) && daysTo(SET.基数过期
 /* ---------- 提示 ---------- */
 let sayTimer;
 function say(t) { $('say').textContent = t; $('say').hidden = false; clearTimeout(sayTimer); sayTimer = setTimeout(() => { $('say').hidden = true; }, 3200); }
-function ask(text, yes = '确定', danger = false) {
+function ask(text, yes = '确定', danger = false, no = '取消') {
   const d = $('ask'); d.querySelector('p').textContent = text;
-  const b = d.querySelector('[value=yes]'); b.textContent = yes; b.className = danger ? 'danger' : 'primary';
+  d.querySelector('[value=no]').textContent = no; const b = d.querySelector('[value=yes]'); b.textContent = yes; b.className = danger ? 'danger' : 'primary';
   d.showModal();
   return new Promise(ok => { d.querySelectorAll('button').forEach(x => x.onclick = () => { d.close(); ok(x.value === 'yes'); }); d.oncancel = () => ok(false); });
 }

@@ -1,5 +1,5 @@
 # 每天自动更新行情和新公告。只用 Python 自带的功能，不装任何东西。
-# 写三个文件：data/quotes.json 行情，data/new.json 新公告，data/watch.json 质押等公开登记信息和本次运行结果。
+# 写四个文件：data/quotes.json 行情，data/new.json 新公告，data/news.json 同行公告和监管动态，data/watch.json 质押等公开登记信息和本次运行结果。
 # 只取每天收盘后的数据，不取盘中价格。取不到就保留原来的数据，并把原因写进 watch.json。
 import datetime as dt, html, json, os, re, sys, time, urllib.parse, urllib.request
 
@@ -144,10 +144,52 @@ def pledge(log):
     except Exception as e:
         print('质押', repr(e)[:200]); log.append(f'质押登记信息没有更新（巨潮资讯网：{why(e)}）'); return None
 
+# ---------- 同行公告（巨潮资讯网）和上交所的规则、监管动态、新闻 ----------
+SSE = 'https://www.sse.com.cn'
+FEEDS = [('主板业务规则', '/lawandrules/sselawsrules2025/stocks/mainipo/s_list.shtml'), ('监管动态', '/regulation/supervision/dynamic/s_list.shtml'), ('公开征求意见', '/lawandrules/publicadvice/s_list.shtml'), ('上交所新闻', '/aboutus/mediacenter/hotandd/s_list.shtml')]
+def feed(kind, page):
+    with urllib.request.urlopen(urllib.request.Request(SSE + page, headers={'User-Agent': AGENT}), timeout=25) as r: t = r.read().decode('utf-8', 'replace')
+    if '@memo@' in t: rows = [(p[1], p[3], p[2]) for p in (x.split('@memo@') for x in t[t.index('id="sourceHtml"'):].split('@doc@')) if len(p) >= 4]
+    else: rows = [(a, c, b) for a, b, c in re.findall(r'(?s)<dd>\s*<span>\s*(\d{4}-\d{2}-\d{2})\s*</span>\s*<a[^>]*href="([^"]+)"[^>]*>(.*?)</a>', t)]
+    o = []
+    for d, name, u in rows:
+        d, u, name = d.strip(), u.strip(), ' '.join(html.unescape(re.sub(r'<[^>]*>', '', name)).split())
+        if u.startswith('/'): u = SSE + u.removeprefix('/sse')
+        if re.fullmatch(r'\d{4}-\d{2}-\d{2}', d) and name and u.startswith(SSE + '/'): o.append({'日期': d, '标题': name, '原文链接': u, '栏目': kind})
+    if not o: raise ValueError('网页改版了')
+    return o
+def merge(new, old, days_):
+    cut = (NOW.date() - dt.timedelta(days=days_)).isoformat(); seen, o = set(), []
+    for x in new + old:
+        if x['原文链接'] not in seen and x['日期'] >= cut: seen.add(x['原文链接']); o.append(x)
+    return sorted(o, key=lambda x: x['日期'], reverse=True)
+def news(log):
+    n = read('news.json', {})
+    if n.get('时间', '')[:13] == NOW.strftime('%Y-%m-%d %H'): return
+    got, fail, org = [], {}, n.get('编号') or {}
+    for kind, page in FEEDS:
+        try: got += feed(kind, page)
+        except Exception as e: fail[kind] = why(e); print(kind, repr(e)[:160])
+        time.sleep(PAUSE)
+    names = read('meta.json', {}).get('设置', {}).get('同行公司', ''); codes = re.findall(r'\d{6}', names); peer = []
+    try:
+        if any(c not in org for c in codes): org = {x['code']: x['orgId'] for x in get('https://www.cninfo.com.cn/new/data/szse_stock.json')['stockList'] if x['code'] in codes}; time.sleep(PAUSE)
+        page = 1
+        while codes and page <= 10:
+            j = get('https://www.cninfo.com.cn/new/hisAnnouncement/query', {'pageNum': page, 'pageSize': 30, 'column': 'szse', 'tabName': 'fulltext', 'plate': '', 'stock': ';'.join(f'{c},{org[c]}' for c in codes if c in org), 'searchkey': '', 'secid': '', 'category': '', 'trade': '', 'seDate': f"{(NOW.date() - dt.timedelta(days=45)).isoformat()}~{(NOW.date() + dt.timedelta(days=5)).isoformat()}", 'sortName': '', 'sortType': '', 'isHLtitle': 'true'})
+            clean = lambda s: html.unescape(re.sub(r'<[^>]*>', '', s)).strip()
+            peer += [{'日期': dt.datetime.fromtimestamp(a['announcementTime'] / 1000, CST).strftime('%Y-%m-%d'), '标题': clean(a['announcementTitle']), '原文链接': 'https://static.cninfo.com.cn/' + a['adjunctUrl'].lstrip('/'), '栏目': clean(a['secName'])} for a in j['announcements'] or []]
+            if len(peer) >= j['totalAnnouncement'] or not j['announcements']: break
+            page += 1; time.sleep(PAUSE)
+    except Exception as e: fail['同行公告'] = why(e); print('同行', repr(e)[:160])
+    write('news.json', {'时间': NOW.strftime('%Y-%m-%d %H:%M'), '监管': merge(got, n.get('监管') or [], 365), '同行': merge(peer, [x for x in n.get('同行') or [] if x['栏目'] in names], 100), '编号': org, '没成功': fail})
+    print('监管', len(got), '条，同行', len(peer), '份'); log += [f'{k}没有更新（{v}）' for k, v in fail.items()]
+
 if __name__ == '__main__':
     log = []; w = read('watch.json', {}); t = NOW.strftime('%Y-%m-%d %H:%M')
     if quotes(log): w['行情'] = t
     if announcements(log): w['公告'] = t
+    news(log)
     p = pledge(log)
     if p is not None: w['质押'] = t; w['质押登记'] = p
     w['本次运行'] = t; w['没有成功'] = log
